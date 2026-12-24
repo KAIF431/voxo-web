@@ -395,12 +395,16 @@ const chatEngine = {
       this.clearReplyOrEdit();
     }
 
-    await addDoc(collection(db, 'chats', chatId, 'messages'), payload);
-    await setDoc(doc(db, 'chats', chatId), {
-      lastMessage: text,
-      lastMessageTime: serverTimestamp()
-    }, { merge: true });
-    this.sendTyping(false);
+    try {
+      await addDoc(collection(db, 'chats', chatId, 'messages'), payload);
+      await setDoc(doc(db, 'chats', chatId), {
+        lastMessage: text,
+        lastMessageTime: serverTimestamp()
+      }, { merge: true });
+      this.sendTyping(false);
+    } catch (err) {
+      showToast(`Send failed: ${err.message}`);
+    }
   },
 
   handleMediaSelect(file) {
