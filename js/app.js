@@ -38,6 +38,14 @@ document.addEventListener('DOMContentLoaded', () => {
   // Init chat UI
   chatEngine.init();
 
+  // Fail-safe: never leave boot-splash stuck > 3.5s
+  setTimeout(() => {
+    const splash = document.getElementById('boot-splash');
+    if (splash && !splash.classList.contains('hidden')) {
+      chatEngine.showScreen(auth.currentUser ? 'chat-screen' : 'auth-screen');
+    }
+  }, 3500);
+
   // Auth state listener (with TelecomHub-style 4h idle / 12h max session check)
   onAuthStateChanged(auth, (user) => {
     if (user) {
