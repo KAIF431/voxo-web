@@ -168,6 +168,13 @@ const chatEngine = {
         const fallbackName = data.participantNames?.[peerUid] || 'Partner';
         const lastSender = data.lastMessageSender || '';
         const lastAt = data.lastMessageTime?.toDate ? data.lastMessageTime.toDate().getTime() : 0;
+        const lastDelivered = Array.isArray(data.lastMessageDeliveredTo) ? data.lastMessageDeliveredTo : [];
+
+        if (lastSender && lastSender !== me.uid && !lastDelivered.includes(me.uid)) {
+          updateDoc(doc(db, 'chats', chatId), {
+            lastMessageDeliveredTo: arrayUnion(me.uid)
+          }).catch(() => {});
+        }
 
         // All-chats real-time notification when a new message arrives in ANY chat
         if (this.chatInitialLoaded && lastAt > 0) {
@@ -196,6 +203,7 @@ const chatEngine = {
           lastMessage: data.lastMessage || '',
           lastMessageSender: lastSender,
           lastMessageReadBy: Array.isArray(data.lastMessageReadBy) ? data.lastMessageReadBy : [],
+          lastMessageDeliveredTo: lastDelivered,
           lastMessageTime: data.lastMessageTime || null,
           isTyping
         });
@@ -417,7 +425,8 @@ const chatEngine = {
       let tickHtml = '';
       if (!peer.isTyping && peer.lastMessage && peer.lastMessageSender === myUid) {
         const isRead = Array.isArray(peer.lastMessageReadBy) && peer.lastMessageReadBy.includes(peer.uid);
-        tickHtml = `<span class="msg-tick ${isRead ? 'read' : ''}">${isRead ? '✓✓' : '✓'}</span> `;
+        const isDelivered = isRead || Boolean(peer.isOnline) || (Array.isArray(peer.lastMessageDeliveredTo) && peer.lastMessageDeliveredTo.includes(peer.uid));
+        tickHtml = `<span class="msg-tick ${isRead ? 'read' : ''}">${isDelivered ? '✓✓' : '✓'}</span> `;
       }
       const previewStyle = peer.isTyping
         ? 'color:var(--accent);font-weight:600;'
@@ -682,10 +691,11 @@ const chatEngine = {
       if (isSent && !msg.deleted) {
         const peerUid = this.currentPeer?.uid;
         const isRead = Boolean(peerUid && Array.isArray(msg.readBy) && msg.readBy.includes(peerUid));
+        const isDelivered = isRead || Boolean(this.currentPeer?.isOnline) || Boolean(peerUid && Array.isArray(msg.deliveredTo) && msg.deliveredTo.includes(peerUid));
         const tick = document.createElement('span');
         tick.className = `msg-tick ${isRead ? 'read' : ''}`;
-        tick.textContent = isRead ? '✓✓' : '✓';
-        tick.title = isRead ? 'Seen' : 'Sent';
+        tick.textContent = isDelivered ? '✓✓' : '✓';
+        tick.title = isRead ? 'Seen' : (isDelivered ? 'Delivered' : 'Sent');
         meta.appendChild(tick);
       }
 
