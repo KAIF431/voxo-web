@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./css/styles.css?v=10">
+  <link rel="stylesheet" href="./css/styles.css?v=11">
   <title>Voxo — Private Chat</title>
 </head>
 <body>
@@ -117,6 +117,7 @@
               <button type="button" class="filter-pill" data-filter="unread">Unread</button>
             </div>
           </div>
+          <div class="sidebar-requests hidden" id="sidebar-requests"></div>
           <div class="sidebar-list" id="sidebar-chats-list"></div>
         </aside>
 
@@ -291,7 +292,7 @@
               <input type="text" id="partner-username-input" required placeholder="Enter exact username" autocomplete="off">
               <span class="error" id="new-chat-error"></span>
             </div>
-            <button type="submit" class="btn btn-primary btn-block">Open Private Chat</button>
+            <button type="submit" class="btn btn-primary btn-block">Send Chat Request</button>
           </form>
         </div>
       </div>
@@ -446,6 +447,6 @@
     <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=10"></script>
+  <script type="module" src="./js/app.js?v=11"></script>
 </body>
 </html>

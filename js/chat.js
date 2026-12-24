@@ -54,6 +54,7 @@ const chatEngine = {
   editingMsgId: null,
   activeContextMsgId: null,
   unsubUsers: null,
+  unsubRequests: null,
   unsubSelf: null,
   unsubChat: null,
   unsubMessages: null,
@@ -95,6 +96,7 @@ const chatEngine = {
     if (myAvatarEl) myAvatarEl.textContent = myName.charAt(0).toUpperCase();
 
     this.listenPeers();
+    this.listenChatRequests();
     this.listenSelfSecurity();
   },
 
@@ -130,6 +132,7 @@ const chatEngine = {
 
   cleanupListeners() {
     if (this.unsubUsers) { this.unsubUsers(); this.unsubUsers = null; }
+    if (this.unsubRequests) { this.unsubRequests(); this.unsubRequests = null; }
     if (this.unsubSelf) { this.unsubSelf(); this.unsubSelf = null; }
     if (this.unsubChat) { this.unsubChat(); this.unsubChat = null; }
     if (this.unsubMessages) { this.unsubMessages(); this.unsubMessages = null; }
@@ -232,6 +235,75 @@ const chatEngine = {
     document.getElementById('chat-active-view')?.classList.add('hidden');
   },
 
+  listenChatRequests() {
+    if (this.unsubRequests) this.unsubRequests();
+    const me = this.currentUser;
+    if (!me) return;
+
+    const reqQ = query(
+      collection(db, 'chatRequests'),
+      where('participants', 'array-contains', me.uid)
+    );
+
+    this.unsubRequests = onSnapshot(reqQ, (snap) => {
+      const incoming = [];
+      snap.forEach((d) => {
+        const data = d.data();
+        if (data.status === 'pending' && data.toUid === me.uid) {
+          incoming.push({ id: d.id, ...data });
+        }
+      });
+      this.renderChatRequests(incoming);
+    });
+  },
+
+  renderChatRequests(requests) {
+    const box = document.getElementById('sidebar-requests');
+    if (!box) return;
+    box.innerHTML = '';
+    box.classList.toggle('hidden', requests.length === 0);
+    requests.forEach((req) => {
+      const card = document.createElement('div');
+      card.className = 'req-card';
+      card.innerHTML = `
+        <div class="req-info">
+          <span class="req-name">${escapeHtml(req.fromUsername || 'User')}</span>
+          <span class="req-sub">wants to chat with you</span>
+        </div>
+        <div class="req-actions">
+          <button type="button" class="btn-accept">Accept</button>
+          <button type="button" class="btn-decline">Decline</button>
+        </div>
+      `;
+      card.querySelector('.btn-accept').onclick = () => this.acceptChatRequest(req);
+      card.querySelector('.btn-decline').onclick = () => this.declineChatRequest(req);
+      box.appendChild(card);
+    });
+  },
+
+  async acceptChatRequest(req) {
+    const me = this.currentUser;
+    if (!me) return;
+    const chatId = getChatId(req.fromUid, me.uid);
+    await setDoc(doc(db, 'chats', chatId), {
+      participants: [req.fromUid, me.uid],
+      participantNames: {
+        [req.fromUid]: req.fromUsername || 'User',
+        [me.uid]: me.displayName || 'User'
+      },
+      createdAt: serverTimestamp(),
+      typing: {}
+    }, { merge: true });
+    await deleteDoc(doc(db, 'chatRequests', req.id));
+    showToast(`Accepted ${req.fromUsername}`);
+    await this.openChatWith({ uid: req.fromUid, username: req.fromUsername });
+  },
+
+  async declineChatRequest(req) {
+    await deleteDoc(doc(db, 'chatRequests', req.id));
+    showToast('Request declined.');
+  },
+
   async startChatByUsername(rawUsername) {
     const me = this.currentUser;
     const errEl = document.getElementById('new-chat-error');
@@ -248,9 +320,45 @@ const chatEngine = {
       return;
     }
     const data = snap.data();
+    const chatId = getChatId(me.uid, data.uid);
+
+    // If chat already exists, open it directly
+    const existingChat = await getDoc(doc(db, 'chats', chatId));
+    if (existingChat.exists()) {
+      document.getElementById('new-chat-modal')?.close();
+      document.getElementById('partner-username-input').value = '';
+      await this.openChatWith({ uid: data.uid, username: data.username || rawUsername });
+      return;
+    }
+
+    // Check if request already pending
+    const reqRef = doc(db, 'chatRequests', chatId);
+    const existingReq = await getDoc(reqRef);
+    if (existingReq.exists() && existingReq.data().status === 'pending') {
+      if (existingReq.data().toUid === me.uid) {
+        // Partner already sent us a request -> accept it automatically
+        await this.acceptChatRequest({ id: chatId, ...existingReq.data() });
+        document.getElementById('new-chat-modal')?.close();
+        document.getElementById('partner-username-input').value = '';
+        return;
+      }
+      if (errEl) errEl.textContent = 'Request already sent. Waiting for approval.';
+      return;
+    }
+
+    // Send new chat request
+    await setDoc(reqRef, {
+      fromUid: me.uid,
+      fromUsername: me.displayName || 'User',
+      toUid: data.uid,
+      toUsername: data.username || rawUsername,
+      participants: [me.uid, data.uid],
+      status: 'pending',
+      createdAt: serverTimestamp()
+    });
     document.getElementById('new-chat-modal')?.close();
     document.getElementById('partner-username-input').value = '';
-    await this.openChatWith({ uid: data.uid, username: data.username || rawUsername });
+    showToast(`Chat request sent to ${data.username || rawUsername}!`);
   },
 
   renderDrawerPeers() {

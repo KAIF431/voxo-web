@@ -285,6 +285,64 @@ html, body {
   padding: 8px;
 }
 
+.sidebar-requests {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-color);
+  background: rgba(13, 148, 136, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.req-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+}
+
+.req-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.req-name {
+  display: block;
+  font-weight: 700;
+  font-size: 0.86rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.req-sub {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.req-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-accept, .btn-decline {
+  border: none;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-accept { background: var(--primary); color: #fff; }
+.btn-decline { background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); }
+
 .sidebar-search-bar {
   padding: 8px 10px;
   border-bottom: 1px solid var(--border-color);
