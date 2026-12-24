@@ -4,30 +4,31 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#008080">
-  <meta name="description" content="Private 1-to-1 Chat — Secure, Free, Offline-First PWA">
+  <meta name="description" content="Voxo — Private 1-to-1 Chat PWA">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Chat">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Voxo">
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="./css/styles.css">
-  <title>Chat</title>
+  <title>Voxo — Private Chat</title>
 </head>
 <body>
   <div id="app">
-    <!-- Auth Screen -->
+    <!-- Auth Screen (Sign In) -->
     <section id="auth-screen" class="screen" role="region" aria-label="Sign in">
       <div class="auth-container">
         <header class="auth-header">
-          <svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <circle cx="12" cy="12" r="10" fill="teal" stroke="none" />
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke="white"></path>
+          <svg class="logo" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+            <rect width="48" height="48" rx="14" fill="#008080"/>
+            <path d="M14 17C14 15.3431 15.3431 14 17 14H31C32.6569 14 34 15.3431 34 17V27C34 28.6569 32.6569 30 31 30H21L15 35V30H17C15.3431 30 14 28.6569 14 27V17Z" stroke="white" stroke-width="2.5" stroke-linejoin="round"/>
+            <circle cx="20" cy="22" r="1.5" fill="white"/>
+            <circle cx="24" cy="22" r="1.5" fill="white"/>
+            <circle cx="28" cy="22" r="1.5" fill="white"/>
           </svg>
           <h1>Voxo</h1>
-          <p class="tagline">Private • Free • Offline-First</p>
+          <p class="tagline">Private 1-to-1 Chat • End-to-End Synced</p>
         </header>
 
         <form id="auth-form" novalidate>
@@ -41,11 +42,12 @@
             <input type="password" id="password" name="password" autocomplete="current-password" required minlength="6" maxlength="50" placeholder="Enter password">
             <span class="error" id="password-error" aria-live="polite"></span>
           </div>
+          <span class="error form-error" id="auth-error" aria-live="polite"></span>
           <button type="submit" class="btn btn-primary btn-block" id="auth-submit">Sign In</button>
         </form>
 
         <div class="auth-footer">
-          <button type="button" class="btn btn-text" id="show-register">Create Account</button>
+          <button type="button" class="btn-text" id="show-register">New here? Create Account</button>
         </div>
       </div>
     </section>
@@ -54,12 +56,15 @@
     <section id="register-screen" class="screen hidden" role="region" aria-label="Create account">
       <div class="auth-container">
         <header class="auth-header">
-          <svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <circle cx="12" cy="12" r="10" fill="teal" stroke="none" />
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke="white"></path>
+          <svg class="logo" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+            <rect width="48" height="48" rx="14" fill="#008080"/>
+            <path d="M14 17C14 15.3431 15.3431 14 17 14H31C32.6569 14 34 15.3431 34 17V27C34 28.6569 32.6569 30 31 30H21L15 35V30H17C15.3431 30 14 28.6569 14 27V17Z" stroke="white" stroke-width="2.5" stroke-linejoin="round"/>
+            <circle cx="20" cy="22" r="1.5" fill="white"/>
+            <circle cx="24" cy="22" r="1.5" fill="white"/>
+            <circle cx="28" cy="22" r="1.5" fill="white"/>
           </svg>
           <h1>Voxo</h1>
-          <p class="tagline">Private • Free • Offline-First</p>
+          <p class="tagline">Create your private account</p>
         </header>
 
         <form id="register-form" novalidate>
@@ -67,11 +72,11 @@
             <label for="reg-username">Username</label>
             <input type="text" id="reg-username" name="username" autocomplete="username" required minlength="3" maxlength="20" pattern="[a-zA-Z0-9_]+" placeholder="Choose username">
             <span class="error" id="reg-username-error" aria-live="polite"></span>
-            <small class="hint">3-20 chars, letters/numbers/underscore only</small>
+            <small class="hint">3-20 chars: letters, numbers, underscore only</small>
           </div>
           <div class="form-group">
             <label for="reg-password">Password</label>
-            <input type="password" id="reg-password" name="password" autocomplete="new-password" required minlength="6" maxlength="50" placeholder="Create password">
+            <input type="password" id="reg-password" name="password" autocomplete="new-password" required minlength="6" maxlength="50" placeholder="Create password (min 6 chars)">
             <span class="error" id="reg-password-error" aria-live="polite"></span>
           </div>
           <div class="form-group">
@@ -79,11 +84,12 @@
             <input type="password" id="reg-confirm" name="confirm" autocomplete="new-password" required placeholder="Confirm password">
             <span class="error" id="reg-confirm-error" aria-live="polite"></span>
           </div>
+          <span class="error form-error" id="reg-error" aria-live="polite"></span>
           <button type="submit" class="btn btn-primary btn-block" id="register-submit">Create Account</button>
         </form>
 
         <div class="auth-footer">
-          <button type="button" class="btn btn-text" id="show-login">Already have an account? Sign In</button>
+          <button type="button" class="btn-text" id="show-login">Already have an account? Sign In</button>
         </div>
       </div>
     </section>
@@ -92,89 +98,117 @@
     <section id="chat-screen" class="screen hidden" role="region" aria-label="Chat">
       <!-- Header -->
       <header class="chat-header" role="banner">
-        <button class="btn-icon" id="menu-btn" aria-label="Menu" aria-expanded="false">
+        <button type="button" class="btn-icon" id="menu-btn" aria-label="Menu" aria-expanded="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <line x1="3" y1="12" x2="21" y2="12"></line>
             <line x1="3" y1="6" x2="21" y2="6"></line>
             <line x1="3" y1="18" x2="21" y2="18"></line>
           </svg>
         </button>
+
         <div class="chat-header-info" id="chat-header-info">
-          <div class="avatar-sm" id="peer-avatar"></div>
-          <div>
-            <span class="peer-name" id="peer-name">Loading...</span>
+          <div class="avatar-sm" id="peer-avatar">V</div>
+          <div class="peer-meta">
+            <span class="peer-name" id="peer-name">Waiting for partner...</span>
             <span class="peer-status" id="peer-status">Offline</span>
           </div>
         </div>
+
         <div class="chat-header-actions">
-          <button class="btn-icon" id="call-btn" aria-label="Voice call" disabled>
+          <button type="button" class="btn-icon" id="pinned-open-btn" aria-label="Pinned messages" title="Pinned Messages">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+              <path d="M12 17v5"></path>
+              <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path>
             </svg>
           </button>
-          <button class="btn-icon" id="video-btn" aria-label="Video call" disabled>
+          <button type="button" class="btn-icon" id="search-open-btn" aria-label="Search messages" title="Search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <polygon points="23 7 16 12 23 17 23 7"></polygon>
-              <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
           </button>
-          <button class="btn-icon" id="more-btn" aria-label="More options" aria-expanded="false">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <circle cx="12" cy="12" r="1"></circle>
-              <circle cx="19" cy="12" r="1"></circle>
-              <circle cx="5" cy="12" r="1"></circle>
+          <button type="button" class="btn-icon" id="header-theme-btn" aria-label="Toggle theme" title="Toggle Light/Dark">
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="5"></circle>
+              <line x1="12" y1="1" x2="12" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="23"></line>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+              <line x1="1" y1="12" x2="3" y2="12"></line>
+              <line x1="21" y1="12" x2="23" y2="12"></line>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
             </svg>
           </button>
         </div>
       </header>
 
+      <!-- Pinned Message Banner -->
+      <div class="pinned-banner hidden" id="pinned-banner" role="button" tabindex="0">
+        <span class="pinned-badge">PIN</span>
+        <span class="pinned-banner-text" id="pinned-banner-text"></span>
+      </div>
+
       <!-- Messages List -->
       <main class="messages-container" id="messages-container" role="log" aria-live="polite" aria-label="Messages">
         <div class="messages-list" id="messages-list">
-          <!-- Messages rendered here -->
+          <div class="empty-chat" id="empty-chat">
+            <p>No messages yet. Say hello!</p>
+          </div>
         </div>
         <div class="typing-indicator hidden" id="typing-indicator" aria-live="polite">
           <span class="typing-dots"><span></span><span></span><span></span></span>
-          <span class="typing-text" id="typing-text"></span>
+          <span class="typing-text" id="typing-text">typing...</span>
         </div>
-        <div class="scroll-bottom-btn hidden" id="scroll-bottom-btn" aria-label="Scroll to bottom">
+        <button type="button" class="scroll-bottom-btn hidden" id="scroll-bottom-btn" aria-label="Scroll to bottom">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <polyline points="6 9 12 15 18 9"></polyline>
           </svg>
-        </div>
+        </button>
       </main>
+
+      <!-- Upload Progress -->
+      <div class="upload-progress hidden" id="upload-progress">
+        <span id="upload-label">Uploading... 0%</span>
+        <div class="progress-track"><div class="progress-fill" id="upload-fill"></div></div>
+      </div>
+
+      <!-- Reply / Edit Preview Bar -->
+      <div class="reply-preview hidden" id="reply-preview">
+        <div class="reply-preview-body">
+          <span class="reply-preview-title" id="reply-preview-title">Replying to</span>
+          <span class="reply-preview-text" id="reply-preview-text"></span>
+        </div>
+        <button type="button" class="btn-icon" id="cancel-reply-btn" aria-label="Cancel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
 
       <!-- Message Input -->
       <footer class="chat-input-bar" role="region" aria-label="Message input">
-        <div class="input-left">
-          <button class="btn-icon" id="attach-btn" aria-label="Attach media">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.49"></path>
-            </svg>
-          </button>
-          <button class="btn-icon" id="emoji-btn" aria-label="Emoji picker" aria-expanded="false">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <circle cx="12" cy="12" r="10"></circle>
-              <path d="M8 14s1.5 2 4 2 4-2 4-2"></path>
-              <line x1="9" y1="9" x2="9.01" y2="9"></line>
-              <line x1="15" y1="9" x2="15.01" y2="9"></line>
-            </svg>
-          </button>
-        </div>
+        <input type="file" id="media-input" accept="image/*,video/*" hidden>
+        <button type="button" class="btn-icon" id="attach-btn" aria-label="Attach photo or video (max 50MB)" title="Photo / Video (Max 50MB)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.49"></path>
+          </svg>
+        </button>
+        <button type="button" class="btn-icon" id="emoji-btn" aria-label="Emoji picker" aria-expanded="false" title="Emoji">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M8 14s1.5 2 4 2 4-2 4-2"></path>
+            <line x1="9" y1="9" x2="9.01" y2="9"></line>
+            <line x1="15" y1="9" x2="15.01" y2="9"></line>
+          </svg>
+        </button>
         <div class="input-center">
-          <div class="input-wrapper">
-            <textarea id="message-input" placeholder="Message" rows="1" aria-label="Type a message" data-gramm="false"></textarea>
-            <div class="input-hint" id="char-count">0/4000</div>
-          </div>
+          <textarea id="message-input" placeholder="Message..." rows="1" maxlength="4000" aria-label="Type a message"></textarea>
         </div>
-        <div class="input-right">
-          <button class="btn-icon" id="send-btn" aria-label="Send message" disabled>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <line x1="22" y1="2" x2="11" y2="13"></line>
-              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-            </svg>
-          </button>
-        </div>
+        <button type="button" class="btn-icon btn-send" id="send-btn" aria-label="Send message" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="22" y1="2" x2="11" y2="13"></line>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+          </svg>
+        </button>
       </footer>
     </section>
 
@@ -184,150 +218,121 @@
       <div class="drawer-content">
         <header class="drawer-header">
           <div class="user-info">
-            <div class="avatar-md" id="my-avatar"></div>
+            <div class="avatar-md" id="my-avatar">M</div>
             <div>
-              <span class="my-name" id="my-name"></span>
+              <span class="my-name" id="my-name">User</span>
               <span class="my-status" id="my-status">Online</span>
             </div>
           </div>
-          <button class="btn-icon" id="close-drawer" aria-label="Close menu">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
+          <button type="button" class="btn-icon" id="close-drawer" aria-label="Close menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
           </button>
         </header>
+        <div class="drawer-peers" id="drawer-peers"></div>
         <nav class="drawer-nav">
           <ul>
-            <li><button class="drawer-item" data-screen="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>Settings</button></li>
-            <li><button class="drawer-item" data-screen="pinned"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 17v5"></path><path d="M9 12v7"></path><path d="M15 12v7"></path><path d="M9 5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h2a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-3a1 1 0 0 0-1-1H5a1 1 0 0 1-1-1V5z"></path></svg>Pinned Messages</button></li>
-            <li><button class="drawer-item" data-screen="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>Search Messages</button></li>
+            <li><button type="button" class="drawer-item" data-screen="pinned">Pinned Messages</button></li>
+            <li><button type="button" class="drawer-item" data-screen="search">Search Messages</button></li>
+            <li><button type="button" class="drawer-item" data-screen="settings">Settings</button></li>
             <li class="divider"></li>
-            <li><button class="btn-icon drawer-item" id="theme-toggle" aria-label="Toggle theme"><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg><svg class="icon-moon hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button></li>
-            <li class="divider"></li>
-            <li><button class="drawer-item danger" id="logout-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>Sign Out</button></li>
+            <li><button type="button" class="drawer-item danger" id="logout-btn">Sign Out</button></li>
           </ul>
         </nav>
       </div>
     </aside>
 
     <!-- Settings Modal -->
-    <dialog class="modal" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-      <form method="dialog">
+    <dialog class="modal" id="settings-modal" aria-labelledby="settings-title">
+      <div class="modal-card">
         <header class="modal-header">
           <h2 id="settings-title">Settings</h2>
-          <button class="btn-icon" value="cancel" aria-label="Close">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          <button type="button" class="btn-icon modal-close-btn" data-close="settings-modal" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
           </button>
         </header>
         <div class="modal-body">
           <section class="settings-section">
             <h3>Theme</h3>
             <div class="theme-options">
-              <label class="theme-option">
-                <input type="radio" name="theme" value="light">
-                <span>Light</span>
-              </label>
-              <label class="theme-option">
-                <input type="radio" name="theme" value="dark">
-                <span>Dark</span>
-              </label>
-              <label class="theme-option">
-                <input type="radio" name="theme" value="system" checked>
-                <span>System</span>
-              </label>
+              <label class="theme-option"><input type="radio" name="theme" value="dark" checked><span>Dark</span></label>
+              <label class="theme-option"><input type="radio" name="theme" value="light"><span>Light</span></label>
+              <label class="theme-option"><input type="radio" name="theme" value="system"><span>System</span></label>
             </div>
           </section>
           <section class="settings-section">
             <h3>Chat Wallpaper</h3>
             <div class="wallpaper-options" id="wallpaper-options">
-              <button class="wallpaper-option active" data-wallpaper="none" aria-pressed="true">Solid</button>
-              <button class="wallpaper-option" data-wallpaper="pattern1" aria-pressed="false">Pattern 1</button>
-              <button class="wallpaper-option" data-wallpaper="pattern2" aria-pressed="false">Pattern 2</button>
-              <button class="wallpaper-option" data-wallpaper="custom" aria-pressed="false">
-                <input type="file" id="custom-wallpaper" accept="image/*" hidden>
-                Custom
-              </button>
+              <button type="button" class="wallpaper-option active" data-wallpaper="dots">Teal Dots</button>
+              <button type="button" class="wallpaper-option" data-wallpaper="none">Solid</button>
             </div>
           </section>
           <section class="settings-section">
-            <h3>Notifications</h3>
-            <label class="toggle">
-              <input type="checkbox" id="notif-enabled" checked>
-              <span class="toggle-slider"></span>
-              Push Notifications
-            </label>
-            <label class="toggle">
-              <input type="checkbox" id="notif-sound" checked>
-              <span class="toggle-slider"></span>
-              Sound
-            </label>
-            <label class="toggle">
-              <input type="checkbox" id="notif-vibrate" checked>
-              <span class="toggle-slider"></span>
-              Vibration
-            </label>
-          </section>
-          <section class="settings-section">
             <h3>Data & Storage</h3>
-            <button class="btn btn-secondary" id="clear-cache">Clear Cache</button>
-            <button class="btn btn-secondary" id="export-chat">Export Chat</button>
+            <div class="settings-actions">
+              <button type="button" class="btn btn-secondary" id="export-chat">Export Chat (.txt)</button>
+              <button type="button" class="btn btn-secondary" id="clear-cache">Clear Offline Cache</button>
+            </div>
           </section>
           <section class="settings-section">
             <h3>About</h3>
-            <p class="app-version">Version 1.0.0</p>
-            <p class="app-info">Private 1-to-1 Chat PWA — Built with Firebase</p>
+            <p class="app-info">Voxo v1.0.0 — Private 1-to-1 Chat PWA</p>
           </section>
         </div>
-      </form>
+      </div>
     </dialog>
 
     <!-- Pinned Messages Modal -->
-    <dialog class="modal" id="pinned-modal" role="dialog" aria-modal="true" aria-labelledby="pinned-title">
-      <form method="dialog">
+    <dialog class="modal" id="pinned-modal" aria-labelledby="pinned-title">
+      <div class="modal-card">
         <header class="modal-header">
           <h2 id="pinned-title">Pinned Messages</h2>
-          <button class="btn-icon" value="cancel" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+          <button type="button" class="btn-icon modal-close-btn" data-close="pinned-modal" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
         </header>
         <div class="modal-body">
           <ul class="pinned-list" id="pinned-list"></ul>
           <p class="empty-state hidden" id="pinned-empty">No pinned messages</p>
         </div>
-      </form>
+      </div>
     </dialog>
 
     <!-- Search Modal -->
-    <dialog class="modal" id="search-modal" role="dialog" aria-modal="true" aria-labelledby="search-title">
-      <form method="dialog">
+    <dialog class="modal" id="search-modal" aria-labelledby="search-title">
+      <div class="modal-card">
         <header class="modal-header">
           <h2 id="search-title">Search Messages</h2>
-          <button class="btn-icon" value="cancel" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+          <button type="button" class="btn-icon modal-close-btn" data-close="search-modal" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
         </header>
         <div class="modal-body">
           <div class="search-input-wrapper">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
             <input type="search" id="search-input" placeholder="Search messages..." aria-label="Search messages" autocomplete="off">
           </div>
           <ul class="search-results" id="search-results"></ul>
           <p class="empty-state hidden" id="search-empty">No results found</p>
         </div>
-      </form>
+      </div>
+    </dialog>
+
+    <!-- Media Preview Modal -->
+    <dialog class="modal modal-full" id="media-modal" aria-label="Media preview">
+      <button type="button" class="btn-icon modal-close-btn media-modal-close" data-close="media-modal" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+      <div class="media-container" id="media-container"></div>
     </dialog>
 
     <!-- Emoji Picker -->
     <div class="emoji-picker hidden" id="emoji-picker" role="dialog" aria-label="Emoji picker">
       <div class="emoji-picker-header">
-        <input type="search" placeholder="Search emoji..." aria-label="Search emoji">
+        <input type="search" id="emoji-search" placeholder="Search emoji..." aria-label="Search emoji">
         <div class="emoji-categories" role="tablist">
-          <button role="tab" data-category="smileys" aria-selected="true">😀</button>
-          <button role="tab" data-category="people" aria-selected="false">👋</button>
-          <button role="tab" data-category="animals" aria-selected="false">🐶</button>
-          <button role="tab" data-category="food" aria-selected="false">🍕</button>
-          <button role="tab" data-category="activities" aria-selected="false">⚽</button>
-          <button role="tab" data-category="travel" aria-selected="false">🌍</button>
-          <button role="tab" data-category="objects" aria-selected="false">💡</button>
-          <button role="tab" data-category="symbols" aria-selected="false">❤️</button>
-          <button role="tab" data-category="flags" aria-selected="false">🏁</button>
+          <button type="button" role="tab" data-category="smileys" aria-selected="true">😀</button>
+          <button type="button" role="tab" data-category="gestures" aria-selected="false">👍</button>
+          <button type="button" role="tab" data-category="hearts" aria-selected="false">❤️</button>
+          <button type="button" role="tab" data-category="objects" aria-selected="false">🎉</button>
         </div>
       </div>
       <div class="emoji-grid" id="emoji-grid" role="tabpanel"></div>
@@ -335,80 +340,44 @@
 
     <!-- Reaction Picker -->
     <div class="reaction-picker hidden" id="reaction-picker" role="menu" aria-label="Reactions">
-      <button class="reaction-btn" data-reaction="👍" role="menuitem">👍</button>
-      <button class="reaction-btn" data-reaction="❤️" role="menuitem">❤️</button>
-      <button class="reaction-btn" data-reaction="😂" role="menuitem">😂</button>
-      <button class="reaction-btn" data-reaction="😮" role="menuitem">😮</button>
-      <button class="reaction-btn" data-reaction="😢" role="menuitem">😢</button>
-      <button class="reaction-btn" data-reaction="😡" role="menuitem">😡</button>
+      <button type="button" class="reaction-btn" data-reaction="👍" role="menuitem">👍</button>
+      <button type="button" class="reaction-btn" data-reaction="❤️" role="menuitem">❤️</button>
+      <button type="button" class="reaction-btn" data-reaction="😂" role="menuitem">😂</button>
+      <button type="button" class="reaction-btn" data-reaction="😮" role="menuitem">😮</button>
+      <button type="button" class="reaction-btn" data-reaction="😢" role="menuitem">😢</button>
+      <button type="button" class="reaction-btn" data-reaction="😡" role="menuitem">😡</button>
     </div>
 
     <!-- Message Context Menu -->
     <div class="context-menu hidden" id="context-menu" role="menu" aria-label="Message actions">
-      <button class="context-menu-item" data-action="reply" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 17 4 12 9 7"></polyline><path d="M20 18v-2a4 4 0 0 0-4-4H4"></path></svg>Reply</button>
-      <button class="context-menu-item" data-action="forward" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="17 17 22 12 17 7"></polyline><path d="M3 22v-4a2 2 0 0 1 2-2h14"></path></svg>Forward</button>
-      <button class="context-menu-item" data-action="pin" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 17v5"></path><path d="M9 12v7"></path><path d="M15 12v7"></path><path d="M9 5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h2a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-3a1 1 0 0 0-1-1H5a1 1 0 0 1-1-1V5z"></path></svg>Pin</button>
-      <button class="context-menu-item" data-action="edit" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>Edit</button>
-      <button class="context-menu-item" data-action="delete" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>Delete for Everyone</button>
+      <button type="button" class="context-menu-item" data-action="reply" role="menuitem">Reply</button>
+      <button type="button" class="context-menu-item" data-action="react" role="menuitem">React</button>
+      <button type="button" class="context-menu-item" data-action="pin" role="menuitem">Pin / Unpin</button>
+      <button type="button" class="context-menu-item" data-action="edit" role="menuitem">Edit</button>
+      <button type="button" class="context-menu-item danger" data-action="delete" role="menuitem">Delete for Everyone</button>
     </div>
-
-    <!-- Media Preview Modal -->
-    <dialog class="modal modal-full" id="media-modal" role="dialog" aria-modal="true" aria-label="Media preview">
-      <button class="btn-icon modal-close" value="cancel" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
-      <div class="media-container" id="media-container"></div>
-    </dialog>
 
     <!-- Offline Banner -->
     <div class="offline-banner hidden" id="offline-banner" role="status" aria-live="polite">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path><path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path><path d="M1.42 9a15.91 15.91 0 0 1 4.71-2.88"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>
-      <span>You're offline. Messages will send when reconnected.</span>
-      <button class="btn-text" id="retry-online">Retry</button>
+      <span>You're offline. Messages will sync when reconnected.</span>
     </div>
 
     <!-- Install PWA Banner -->
-    <div class="install-banner hidden" id="install-banner" role="dialog" aria-label="Install app">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="16 17 21 12 16 7"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7"></path></svg>
+    <div class="install-banner hidden" id="install-banner" role="dialog" aria-label="Install Voxo">
       <div>
-        <strong>Install Chat</strong>
-        <span>Add to home screen for quick access</span>
+        <strong>Install Voxo</strong>
+        <span>Add to home screen for fast access</span>
       </div>
-      <button class="btn-text" id="install-btn">Install</button>
-      <button class="btn-icon" id="dismiss-install" aria-label="Dismiss"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+      <button type="button" class="btn btn-primary btn-sm" id="install-btn">Install</button>
+      <button type="button" class="btn-icon" id="dismiss-install" aria-label="Dismiss">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
     </div>
+
+    <!-- Toast -->
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
   </div>
 
-  <!-- Firebase Config (injected at build/deploy) -->
-  <script type="module" src="./js/firebase-config.js"></script>
-  <script type="module" src="./js/auth.js"></script>
-  <script type="module" src="./js/chat.js"></script>
   <script type="module" src="./js/app.js"></script>
-
-  <!-- Register Service Worker -->
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js')
-          .then(reg => {
-            console.log('[SW] Registered:', reg.scope);
-            // Check for updates periodically
-            setInterval(() => reg.update(), 60 * 60 * 1000);
-          })
-          .catch(err => console.error('[SW] Registration failed:', err));
-
-        // Listen for controller change (new SW activated)
-        let refreshing = false;
-        navigator.serviceWorker.addEventListener('controllerchange', () => {
-          if (refreshing) return;
-          refreshing = true;
-          window.location.reload();
-        });
-      });
-    }
-
-    // Online/offline detection
-    window.addEventListener('online', () => document.getElementById('offline-banner').classList.add('hidden'));
-    window.addEventListener('offline', () => document.getElementById('offline-banner').classList.remove('hidden'));
-    if (!navigator.onLine) document.getElementById('offline-banner').classList.remove('hidden');
-  </script>
 </body>
 </html>

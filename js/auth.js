@@ -1,112 +1,120 @@
-import { firebaseConfig } from './firebase-config.js';
+// Auth Module for Voxo (username@voxo.io mapping + UID-keyed Firestore)
+import {
+  auth,
+  db,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  updateProfile,
+  fbSignOut,
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  serverTimestamp
+} from './firebase.js';
 
-// Initialize Firebase
-if (!firebase.apps.length) {
-  firebase.initializeApp(firebaseConfig);
+const USERNAME_RE = /^[a-zA-Z0-9_]{3,20}$/;
+
+export function normalizeUsername(raw) {
+  return String(raw || '').trim();
 }
-const auth = firebase.auth();
-const db = firebase.firestore();
-const storage = firebase.storage();
 
-// Custom Auth Module
-const customAuth = {
-  // Check if user is logged in
-  getCurrentUser: () => {
-    return auth.currentUser;
-  },
+export function getChatId(uid1, uid2) {
+  return [uid1, uid2].sort().join('_');
+}
 
-  // Sign in with username/password
-  signIn: async (username, password) => {
+export const customAuth = {
+  getCurrentUser: () => auth.currentUser,
+
+  signIn: async (rawUsername, password) => {
+    const username = normalizeUsername(rawUsername);
+    if (!USERNAME_RE.test(username)) {
+      throw new Error('Username must be 3-20 chars (letters, numbers, underscore).');
+    }
+    const email = `${username.toLowerCase()}@voxo.io`;
     try {
-      // Map username to a dummy email for Firebase Auth
-      const email = `${username.toLowerCase()}@voxo.io`;
-      const userCredential = await auth.signInWithEmailAndPassword(email, password);
-
-      // Update online status
-      await db.collection('users').doc(username).update({
+      const cred = await signInWithEmailAndPassword(auth, email, password);
+      const user = cred.user;
+      await setDoc(doc(db, 'users', user.uid), {
+        uid: user.uid,
+        username: user.displayName || username,
+        usernameLower: username.toLowerCase(),
         isOnline: true,
-        lastSeen: firebase.firestore.FieldValue.serverTimestamp()
-      });
-
-      return userCredential.user;
-    } catch (error) {
-      if (error.code === 'auth/user-not-found') {
-        throw new Error('User nahi mila. Pehle Register karein.');
+        lastSeen: serverTimestamp()
+      }, { merge: true });
+      return user;
+    } catch (err) {
+      if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') {
+        throw new Error('Invalid username or password.');
       }
-      throw error;
+      throw err;
     }
   },
 
-  // Register new user
-  signUp: async (username, password) => {
+  signUp: async (rawUsername, password) => {
+    const username = normalizeUsername(rawUsername);
+    if (!USERNAME_RE.test(username)) {
+      throw new Error('Username must be 3-20 chars (letters, numbers, underscore).');
+    }
+    if (!password || password.length < 6) {
+      throw new Error('Password must be at least 6 characters.');
+    }
+
+    const unameLower = username.toLowerCase();
+    const unameRef = doc(db, 'usernames', unameLower);
+    const existing = await getDoc(unameRef);
+    if (existing.exists()) {
+      throw new Error('Username already taken.');
+    }
+
+    const email = `${unameLower}@voxo.io`;
     try {
-      const email = `${username.toLowerCase()}@voxo.io`;
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      const user = cred.user;
 
-      // Check if username already exists in Firestore
-      const userDoc = await db.collection('users').doc(username).get();
-      if (userDoc.exists) {
-        throw new Error('Yeh username pehle se kisi ne le liya hai.');
-      }
+      await updateProfile(user, { displayName: username });
 
-      // Create Auth User
-      const userCredential = await auth.createUserWithEmailAndPassword(email, password);
-      const user = userCredential.user;
-
-      // Update Profile
-      await user.updateProfile({
-        displayName: username,
-        photoURL: `https://ui-avatars.com/api/?name=${username}&background=008080&color=fff`
+      await setDoc(unameRef, {
+        uid: user.uid,
+        username,
+        createdAt: serverTimestamp()
       });
 
-      // Create user document in Firestore
-      await db.collection('users').doc(username).set({
+      await setDoc(doc(db, 'users', user.uid), {
         uid: user.uid,
-        username: username,
-        email: email,
-        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-        lastSeen: firebase.firestore.FieldValue.serverTimestamp(),
+        username,
+        usernameLower: unameLower,
         isOnline: true,
-        avatar: `https://ui-avatars.com/api/?name=${username}&background=008080&color=fff`
+        createdAt: serverTimestamp(),
+        lastSeen: serverTimestamp()
       });
 
       return user;
-    } catch (error) {
-      if (error.code === 'auth/email-already-in-use') {
-        throw new Error('Username pehle se liya gaya hai.');
+    } catch (err) {
+      if (err.code === 'auth/email-already-in-use') {
+        throw new Error('Username already taken.');
       }
-      throw error;
+      throw err;
     }
   },
 
-  // Sign out
   signOut: async () => {
-    try {
-      if (auth.currentUser) {
-        const username = auth.currentUser.displayName;
-        if (username) {
-          await db.collection('users').doc(username).update({
-            isOnline: false,
-            lastSeen: firebase.firestore.FieldValue.serverTimestamp()
-          });
-        }
-      }
-      await auth.signOut();
-      return true;
-    } catch (error) {
-      throw error;
+    const user = auth.currentUser;
+    if (user) {
+      await updateDoc(doc(db, 'users', user.uid), {
+        isOnline: false,
+        lastSeen: serverTimestamp()
+      }).catch(() => {});
     }
+    await fbSignOut(auth);
   },
 
-  // Update online status (ping)
   updateOnlineStatus: (isOnline) => {
-    if (auth.currentUser && auth.currentUser.displayName) {
-      db.collection('users').doc(auth.currentUser.displayName).update({
-        isOnline: isOnline,
-        lastSeen: firebase.firestore.FieldValue.serverTimestamp()
-      }).catch(err => console.error("Status update error:", err));
-    }
+    const user = auth.currentUser;
+    if (!user) return;
+    updateDoc(doc(db, 'users', user.uid), {
+      isOnline: Boolean(isOnline),
+      lastSeen: serverTimestamp()
+    }).catch(() => {});
   }
 };
-
-// Export modules
-export { auth, db, storage, customAuth };

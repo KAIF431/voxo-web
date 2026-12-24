@@ -6,7 +6,8 @@ service firebase.storage {
         && request.auth.uid in firestore.get(/databases/(default)/documents/chats/$(chatId)).data.participants;
       allow write: if request.auth != null
         && request.auth.uid in firestore.get(/databases/(default)/documents/chats/$(chatId)).data.participants
-        && request.resource.size < 50 * 1024 * 1024; // 50 MB max
+        && request.resource.size <= 50 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*') || request.resource.contentType.matches('video/.*'));
     }
   }
 }

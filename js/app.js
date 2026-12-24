@@ -1,47 +1,86 @@
-// Main App Entry Point
-import chatEngine from './chat.js';
+// Main App Entry Point for Voxo
+import { auth, onAuthStateChanged } from './firebase.js';
 import { customAuth } from './auth.js';
+import chatEngine from './chat.js';
 
-// Initialize Firebase (if not already done)
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js';
-import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js';
-import { getFirestore } from 'https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js';
-
-// Initialize Firebase app
-const firebaseConfig = {
-  apiKey: "AIzaSyB6f5l9pX4jY2k3m4n5o6p7q8r9s0t1u2v3w",
-  authDomain: "voxo-chat-app.firebaseapp.com",
-  projectId: "voxo-chat-app",
-  storageBucket: "voxo-chat-app.appspot.com",
-  messagingSenderId: "123456789012",
-  appId: "1:123456789012:web:abcdef1234567890abcdef"
-};
-
-const app = initializeApp(firebaseConfig);
-const auth = getAuth();
-const db = getFirestore();
-
-// Set up offline detection
-window.addEventListener('online', () => {
-  customAuth.updateOnlineStatus(true);
-});
-
-window.addEventListener('offline', () => {
-  customAuth.updateOnlineStatus(false);
-});
-
-// Handle page visibility changes
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) {
-    customAuth.updateOnlineStatus(false);
-  } else {
-    customAuth.updateOnlineStatus(true);
+function applyTheme(mode) {
+  let effective = mode;
+  if (mode === 'system') {
+    effective = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   }
+  document.documentElement.setAttribute('data-theme', effective);
+  localStorage.setItem('voxo-theme', mode);
+  document.querySelectorAll('input[name="theme"]').forEach((r) => {
+    r.checked = r.value === mode;
+  });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Init theme & wallpaper
+  const savedTheme = localStorage.getItem('voxo-theme') || 'dark';
+  applyTheme(savedTheme);
+
+  const savedWall = localStorage.getItem('voxo-wallpaper') || 'dots';
+  if (savedWall === 'none') {
+    document.getElementById('messages-container')?.classList.add('wallpaper-none');
+  }
+
+  document.getElementById('header-theme-btn')?.addEventListener('click', () => {
+    const curr = document.documentElement.getAttribute('data-theme');
+    applyTheme(curr === 'light' ? 'dark' : 'light');
+  });
+
+  document.querySelectorAll('input[name="theme"]').forEach((radio) => {
+    radio.addEventListener('change', (e) => applyTheme(e.target.value));
+  });
+
+  // Init chat UI
+  chatEngine.init();
+
+  // Auth state listener
+  onAuthStateChanged(auth, (user) => {
+    if (user) chatEngine.onUserSignedIn(user);
+    else chatEngine.onUserSignedOut();
+  });
+
+  // Online / Offline banners
+  const offlineBanner = document.getElementById('offline-banner');
+  const syncNetwork = () => {
+    const online = navigator.onLine;
+    offlineBanner?.classList.toggle('hidden', online);
+    customAuth.updateOnlineStatus(online);
+  };
+  window.addEventListener('online', syncNetwork);
+  window.addEventListener('offline', syncNetwork);
+  if (!navigator.onLine) offlineBanner?.classList.remove('hidden');
+
+  document.addEventListener('visibilitychange', () => {
+    customAuth.updateOnlineStatus(!document.hidden);
+  });
+
+  // PWA Service Worker registration
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch((err) => {
+      console.warn('[SW] Registration skipped:', err);
+    });
+  }
+
+  // PWA Install Prompt
+  let deferredPrompt = null;
+  const installBanner = document.getElementById('install-banner');
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    installBanner?.classList.remove('hidden');
+  });
+  document.getElementById('install-btn')?.addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    installBanner?.classList.add('hidden');
+  });
+  document.getElementById('dismiss-install')?.addEventListener('click', () => {
+    installBanner?.classList.add('hidden');
+  });
 });
-
-// Initialize chat engine
-chatEngine.init();
-
-// Export for global access
-window.chatEngine = chatEngine;
-window.customAuth = customAuth;
