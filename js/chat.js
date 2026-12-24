@@ -711,6 +711,7 @@ const chatEngine = {
 
     this.unreadCount += 1;
     document.title = `(${this.unreadCount}) Voxo — New Message`;
+    this.updateAppAndFaviconBadge(this.unreadCount);
     this.playNotifSound();
 
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
@@ -745,6 +746,49 @@ const chatEngine = {
     if (d.toDateString() === today.toDateString()) return 'Today';
     if (d.toDateString() === yest.toDateString()) return 'Yesterday';
     return d.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+  },
+
+  updateAppAndFaviconBadge(count) {
+    try {
+      if ('setAppBadge' in navigator) {
+        if (count > 0) navigator.setAppBadge(count).catch(() => {});
+        else navigator.clearAppBadge().catch(() => {});
+      }
+    } catch {}
+
+    const link = document.querySelector('link[rel="icon"]');
+    if (!link) return;
+    if (!count || count <= 0) {
+      link.href = './favicon.png';
+      return;
+    }
+
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0, 64, 64);
+
+      const label = count > 9 ? '9+' : String(count);
+      ctx.fillStyle = '#0d9488';
+      ctx.beginPath();
+      ctx.arc(46, 18, 17, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 20px Inter, Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, 46, 19);
+      link.href = c.toDataURL('image/png');
+    };
+    img.src = './favicon.png';
   },
 
   updateNotifButton() {
@@ -1320,12 +1364,14 @@ const chatEngine = {
       if (!document.hidden) {
         this.unreadCount = 0;
         document.title = 'Voxo — Private Chat';
+        this.updateAppAndFaviconBadge(0);
         this.markMessagesAsRead();
       }
     });
     window.addEventListener('focus', () => {
       this.unreadCount = 0;
       document.title = 'Voxo — Private Chat';
+      this.updateAppAndFaviconBadge(0);
       this.markMessagesAsRead();
     });
 
