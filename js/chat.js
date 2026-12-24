@@ -460,7 +460,7 @@ const chatEngine = {
       const isFresh = lastMs === 0 || (Date.now() - lastMs < 40000);
       const isOnline = Boolean(peer.isOnline) && isFresh;
       if (isOnline) {
-        statusEl.textContent = 'Online';
+        statusEl.textContent = peer.isInThisChat ? 'Online • In this chat' : 'Online';
       } else if (lastMs > 0) {
         statusEl.textContent = `Last seen ${this.formatTime(peer.lastSeen)}`;
       } else {
@@ -514,7 +514,6 @@ const chatEngine = {
 
     this.unsubChat = onSnapshot(chatRef, (snap) => {
       const data = snap.data();
-      const typingEl = document.getElementById('typing-indicator');
       const presBar = document.getElementById('presence-bar');
       const presLabel = document.getElementById('presence-label');
       if (!data) return;
@@ -523,19 +522,15 @@ const chatEngine = {
       const peerPresTs = data.presence?.[peer.uid] || 0;
       const isHere = Date.now() - peerPresTs < 18000;
 
-      if (typingEl) {
-        typingEl.classList.toggle('hidden', !isTyping);
-        if (isTyping) {
-          document.getElementById('typing-text').textContent = `${peer.username} is typing...`;
-        }
+      if (this.currentPeer && this.currentPeer.uid === peer.uid) {
+        this.currentPeer.isInThisChat = isHere;
+        this.updatePeerHeader(this.currentPeer);
       }
+
       if (presBar && presLabel) {
         if (isTyping) {
           presBar.classList.remove('hidden');
           presLabel.textContent = `${peer.username} is typing...`;
-        } else if (isHere) {
-          presBar.classList.remove('hidden');
-          presLabel.textContent = `${peer.username} is in this chat`;
         } else {
           presBar.classList.add('hidden');
         }
@@ -1167,11 +1162,54 @@ const chatEngine = {
     const modal = document.getElementById('media-modal');
     const box = document.getElementById('media-container');
     const dlBtn = document.getElementById('media-download-btn');
-    if (dlBtn) dlBtn.href = url;
+    const copyBtn = document.getElementById('media-copy-btn');
+    this.activeMediaPreview = { url, type };
+    if (copyBtn) copyBtn.classList.toggle('hidden', type === 'video');
+    if (dlBtn) dlBtn.dataset.url = url;
     box.innerHTML = type === 'video'
       ? `<video src="${escapeHtml(url)}" controls autoplay></video>`
-      : `<img src="${escapeHtml(url)}" alt="Preview">`;
+      : `<img src="${escapeHtml(url)}" crossorigin="anonymous" alt="Preview">`;
     modal.showModal();
+  },
+
+  async downloadActiveMedia() {
+    const { url, type } = this.activeMediaPreview || {};
+    if (!url) return;
+    try {
+      showToast('Downloading...');
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      const ext = type === 'video' ? 'mp4' : 'png';
+      a.download = `voxo-${Date.now()}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objUrl), 2000);
+    } catch {
+      window.open(url, '_blank', 'noopener');
+    }
+  },
+
+  async copyActiveImage() {
+    const { url, type } = this.activeMediaPreview || {};
+    if (!url || type === 'video') return;
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const bmp = await createImageBitmap(blob);
+      const canvas = document.createElement('canvas');
+      canvas.width = bmp.width;
+      canvas.height = bmp.height;
+      canvas.getContext('2d').drawImage(bmp, 0, 0);
+      const pngBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+      showToast('Image copied to clipboard!');
+    } catch {
+      showToast('Copy failed — use Download instead.');
+    }
   },
 
   sendPresence(isPresent) {
@@ -1371,7 +1409,8 @@ const chatEngine = {
       mediaInput.value = '';
     });
 
-    msgInput?.addEventListener('paste', (e) => {
+    document.addEventListener('paste', (e) => {
+      if (!this.currentChatId || document.querySelector('dialog[open]')) return;
       const items = e.clipboardData?.items;
       if (!items) return;
       for (const item of items) {
@@ -1385,6 +1424,9 @@ const chatEngine = {
         }
       }
     });
+
+    document.getElementById('media-download-btn')?.addEventListener('click', () => this.downloadActiveMedia());
+    document.getElementById('media-copy-btn')?.addEventListener('click', () => this.copyActiveImage());
 
     const msgContainer = document.getElementById('messages-container');
     msgContainer?.addEventListener('dragover', (e) => {

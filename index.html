@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css?v=36">
+  <link rel="stylesheet" href="./css/styles.css?v=37">
   <title>Voxo — Private Chat</title>
 </head>
 <body>
@@ -190,10 +190,6 @@
           <div class="empty-chat" id="empty-chat">
             <p>No messages yet. Say hello!</p>
           </div>
-        </div>
-        <div class="typing-indicator hidden" id="typing-indicator" aria-live="polite">
-          <span class="typing-dots"><span></span><span></span><span></span></span>
-          <span class="typing-text" id="typing-text">typing...</span>
         </div>
         <button type="button" class="scroll-bottom-btn hidden" id="scroll-bottom-btn" aria-label="Scroll to bottom">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -384,12 +380,15 @@
       </div>
     </dialog>
 
-    <!-- Media Preview Modal (with Download) -->
+    <!-- Media Preview Modal (with Copy Image & Real Download) -->
     <dialog class="modal modal-full" id="media-modal" aria-label="Media preview">
       <div class="media-modal-actions">
-        <a class="btn-icon media-modal-btn" id="media-download-btn" href="#" download target="_blank" rel="noopener" aria-label="Download media" title="Download">
+        <button type="button" class="btn-icon media-modal-btn" id="media-copy-btn" aria-label="Copy image" title="Copy Image">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+        </button>
+        <button type="button" class="btn-icon media-modal-btn" id="media-download-btn" aria-label="Download media" title="Download">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-        </a>
+        </button>
         <button type="button" class="btn-icon modal-close-btn media-modal-btn" data-close="media-modal" aria-label="Close">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
@@ -474,6 +473,6 @@
     <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=36"></script>
+  <script type="module" src="./js/app.js?v=37"></script>
 </body>
 </html>
