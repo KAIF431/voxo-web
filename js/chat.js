@@ -62,6 +62,7 @@ const chatEngine = {
   initialLoaded: false,
   firstRenderForChat: false,
   knownMsgIds: new Set(),
+  renderedMsgIds: new Set(),
   unreadCount: 0,
   sidebarFilter: 'all',
   sidebarSearch: '',
@@ -376,8 +377,8 @@ const chatEngine = {
         return nameMatch && filterMatch;
       })
       .sort((a, b) => {
-        const ta = a.lastMessageTime?.toDate ? a.lastMessageTime.toDate().getTime() : 0;
-        const tb = b.lastMessageTime?.toDate ? b.lastMessageTime.toDate().getTime() : 0;
+        const ta = a.lastMessageTime?.toDate ? a.lastMessageTime.toDate().getTime() : (a.lastMessage ? Date.now() : 0);
+        const tb = b.lastMessageTime?.toDate ? b.lastMessageTime.toDate().getTime() : (b.lastMessage ? Date.now() : 0);
         return tb - ta;
       });
 
@@ -499,6 +500,7 @@ const chatEngine = {
     this.initialLoaded = false;
     this.firstRenderForChat = true;
     this.knownMsgIds = new Set();
+    this.renderedMsgIds = new Set();
     const msgsQuery = query(
       collection(db, 'chats', chatId, 'messages'),
       orderBy('timestamp', 'asc')
@@ -579,8 +581,10 @@ const chatEngine = {
       }
 
       const isSent = msg.senderId === myUid;
+      const isNewDom = !this.renderedMsgIds.has(msg.id);
+      this.renderedMsgIds.add(msg.id);
       const row = document.createElement('div');
-      row.className = `msg-row ${isSent ? 'sent' : 'received'} ${msg.senderId !== prevSenderId ? 'new-group' : ''}`;
+      row.className = `msg-row ${isSent ? 'sent' : 'received'} ${msg.senderId !== prevSenderId ? 'new-group' : ''} ${isNewDom && !this.firstRenderForChat ? 'msg-animate' : ''}`;
       row.dataset.id = msg.id;
       prevSenderId = msg.senderId;
 
@@ -752,8 +756,7 @@ const chatEngine = {
   },
 
   formatDateLabel(ts) {
-    if (!ts) return '';
-    const d = ts.toDate ? ts.toDate() : new Date(ts);
+    const d = ts?.toDate ? ts.toDate() : (ts ? new Date(ts) : new Date());
     const today = new Date();
     const yest = new Date();
     yest.setDate(today.getDate() - 1);
