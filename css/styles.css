@@ -284,6 +284,18 @@ html, body {
   background: var(--accent);
 }
 
+@media (max-width: 380px) {
+  .chat-header .btn-icon {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+  }
+  .chat-header {
+    padding: 0 6px;
+    gap: 4px;
+  }
+}
+
 @media (max-width: 768px) {
   .sidebar-resizer { display: none; }
   .chat-shell.no-chat-open .chat-sidebar {
