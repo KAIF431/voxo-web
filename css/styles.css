@@ -227,17 +227,33 @@ html, body {
 
 .chat-sidebar {
   width: 300px;
-  min-width: 260px;
+  min-width: 240px;
+  max-width: 520px;
   background: var(--bg-card);
   border-right: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
 }
 
+.sidebar-resizer {
+  width: 5px;
+  cursor: col-resize;
+  background: transparent;
+  transition: background-color 0.15s;
+  flex-shrink: 0;
+}
+
+.sidebar-resizer:hover,
+.sidebar-resizer.dragging {
+  background: var(--accent);
+}
+
 @media (max-width: 768px) {
+  .sidebar-resizer { display: none; }
   .chat-shell.no-chat-open .chat-sidebar {
     display: flex;
-    width: 100%;
+    width: 100% !important;
+    max-width: 100%;
     border-right: none;
   }
   .chat-shell.no-chat-open .chat-main-pane {

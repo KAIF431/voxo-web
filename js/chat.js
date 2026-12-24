@@ -188,6 +188,8 @@ const chatEngine = {
           chatId,
           username: fallbackName,
           lastMessage: data.lastMessage || '',
+          lastMessageSender: lastSender,
+          lastMessageReadBy: Array.isArray(data.lastMessageReadBy) ? data.lastMessageReadBy : [],
           lastMessageTime: data.lastMessageTime || null
         });
         if (!this.peerUnsubs[peerUid]) {
@@ -393,6 +395,11 @@ const chatEngine = {
         ? peer.lastMessage
         : (peer.isOnline ? 'Online' : 'Say hello!');
       const timeStr = peer.lastMessageTime ? this.formatTime(peer.lastMessageTime) : '';
+      let tickHtml = '';
+      if (peer.lastMessage && peer.lastMessageSender === this.currentUser?.uid) {
+        const isRead = Array.isArray(peer.lastMessageReadBy) && peer.lastMessageReadBy.includes(peer.uid);
+        tickHtml = `<span class="msg-tick ${isRead ? 'read' : ''}">${isRead ? '✓✓' : '✓'}</span> `;
+      }
       btn.innerHTML = `
         <div class="avatar-sm">${escapeHtml((peer.username || 'V').charAt(0).toUpperCase())}</div>
         <div class="sidebar-chat-meta">
@@ -401,7 +408,7 @@ const chatEngine = {
             <span class="sidebar-chat-time">${escapeHtml(timeStr)}</span>
           </div>
           <div class="sidebar-chat-row">
-            <span class="sidebar-chat-preview">${escapeHtml(preview)}</span>
+            <span class="sidebar-chat-preview">${tickHtml}${escapeHtml(preview)}</span>
             ${unread > 0 ? `<span class="unread-badge">${unread}</span>` : ''}
           </div>
         </div>
@@ -732,13 +739,20 @@ const chatEngine = {
   markMessagesAsRead() {
     if (document.hidden || !this.currentChatId || !this.currentUser) return;
     const myUid = this.currentUser.uid;
+    let markedAny = false;
     this.messages.forEach((msg) => {
       if (msg.senderId !== myUid && (!Array.isArray(msg.readBy) || !msg.readBy.includes(myUid))) {
+        markedAny = true;
         updateDoc(doc(db, 'chats', this.currentChatId, 'messages', msg.id), {
           readBy: arrayUnion(myUid)
         }).catch(() => {});
       }
     });
+    if (markedAny) {
+      updateDoc(doc(db, 'chats', this.currentChatId), {
+        lastMessageReadBy: arrayUnion(myUid)
+      }).catch(() => {});
+    }
   },
 
   scrollToMessage(msgId) {
@@ -805,6 +819,7 @@ const chatEngine = {
       await setDoc(doc(db, 'chats', chatId), {
         lastMessage: text,
         lastMessageSender: myUid,
+        lastMessageReadBy: [myUid],
         lastMessageTime: serverTimestamp()
       }, { merge: true });
       this.sendTyping(false);
@@ -1204,6 +1219,31 @@ const chatEngine = {
       showToast('Chat cleared.');
     });
 
+    // Resizable sidebar on desktop
+    const sidebarEl = document.getElementById('chat-sidebar');
+    const resizerEl = document.getElementById('sidebar-resizer');
+    const savedW = localStorage.getItem('voxo-sidebar-width');
+    if (sidebarEl && savedW) sidebarEl.style.width = `${savedW}px`;
+    if (sidebarEl && resizerEl) {
+      let dragging = false;
+      resizerEl.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        dragging = true;
+        resizerEl.classList.add('dragging');
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        const w = Math.min(520, Math.max(240, e.clientX));
+        sidebarEl.style.width = `${w}px`;
+      });
+      window.addEventListener('mouseup', () => {
+        if (!dragging) return;
+        dragging = false;
+        resizerEl.classList.remove('dragging');
+        localStorage.setItem('voxo-sidebar-width', parseInt(sidebarEl.style.width, 10) || 300);
+      });
+    }
+
     // Mobile keyboard & viewport resize scroll polish
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', () => {
@@ -1307,6 +1347,31 @@ const chatEngine = {
       await setDoc(doc(db, 'chats', this.currentChatId), { lastMessage: '' }, { merge: true });
       showToast('Chat cleared.');
     });
+
+    // Resizable sidebar on desktop
+    const sidebarEl = document.getElementById('chat-sidebar');
+    const resizerEl = document.getElementById('sidebar-resizer');
+    const savedW = localStorage.getItem('voxo-sidebar-width');
+    if (sidebarEl && savedW) sidebarEl.style.width = `${savedW}px`;
+    if (sidebarEl && resizerEl) {
+      let dragging = false;
+      resizerEl.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        dragging = true;
+        resizerEl.classList.add('dragging');
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        const w = Math.min(520, Math.max(240, e.clientX));
+        sidebarEl.style.width = `${w}px`;
+      });
+      window.addEventListener('mouseup', () => {
+        if (!dragging) return;
+        dragging = false;
+        resizerEl.classList.remove('dragging');
+        localStorage.setItem('voxo-sidebar-width', parseInt(sidebarEl.style.width, 10) || 300);
+      });
+    }
 
     // Mobile keyboard & viewport resize scroll polish
     if (window.visualViewport) {
