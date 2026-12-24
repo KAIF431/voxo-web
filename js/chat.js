@@ -1517,25 +1517,6 @@ const chatEngine = {
       }
     });
 
-    // Sidebar search
-    document.getElementById('sidebar-search-input')?.addEventListener('input', (e) => {
-      this.sidebarSearch = e.target.value;
-      this.renderSidebarPeers();
-    });
-
-    // Media Send Preview Modal actions
-    const closeMediaSend = () => {
-      this.pendingMediaFile = null;
-      document.getElementById('media-send-modal')?.close();
-    };
-    document.getElementById('media-send-cancel')?.addEventListener('click', closeMediaSend);
-    document.getElementById('media-send-cancel-x')?.addEventListener('click', closeMediaSend);
-    document.getElementById('media-send-confirm')?.addEventListener('click', () => {
-      const cap = document.getElementById('media-caption-input')?.value || '';
-      document.getElementById('media-send-modal')?.close();
-      this.uploadPendingMedia(cap);
-    });
-
     // Clear current chat
     document.getElementById('clear-chat-btn')?.addEventListener('click', async () => {
       this.toggleDrawer(false);
