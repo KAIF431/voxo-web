@@ -377,9 +377,12 @@ const chatEngine = {
         return nameMatch && filterMatch;
       })
       .sort((a, b) => {
-        const ta = a.lastMessageTime?.toDate ? a.lastMessageTime.toDate().getTime() : (a.lastMessage ? Date.now() : 0);
-        const tb = b.lastMessageTime?.toDate ? b.lastMessageTime.toDate().getTime() : (b.lastMessage ? Date.now() : 0);
-        return tb - ta;
+        const getMs = (p) => {
+          const t = p.lastMessageTime;
+          if (!t) return p.lastMessage ? Date.now() : 0;
+          return typeof t.toDate === 'function' ? t.toDate().getTime() : new Date(t).getTime();
+        };
+        return getMs(b) - getMs(a);
       });
 
     if (sorted.length === 0) {
