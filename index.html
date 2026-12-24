@@ -11,7 +11,10 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./css/styles.css?v=11">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/styles.css?v=12">
   <title>Voxo — Private Chat</title>
 </head>
 <body>
@@ -122,12 +125,15 @@
         </aside>
 
         <div class="chat-main-pane">
-      <!-- Welcome / Closed Chat State (WhatsApp-style) -->
+      <!-- Welcome / Closed Chat State -->
       <div class="chat-welcome" id="chat-welcome">
-        <img src="./icon-192.png" alt="Voxo" width="68" height="68" style="border-radius:18px;margin-bottom:14px;">
-        <h2>Voxo Private Chat</h2>
-        <p>Select a chat from the left or start a new 1-to-1 conversation.</p>
-        <button type="button" class="btn btn-primary btn-sm" id="welcome-new-chat-btn">+ Start Chat by Username</button>
+        <div class="welcome-card">
+          <img src="./icon-192.png" alt="Voxo" width="60" height="60" class="welcome-logo">
+          <span class="welcome-pill">Private 1-to-1 Workspace</span>
+          <h2>Voxo</h2>
+          <p>Select an active conversation or send a request using an exact username.</p>
+          <button type="button" class="btn btn-primary btn-sm" id="welcome-new-chat-btn">+ Start Chat by Username</button>
+        </div>
       </div>
 
       <div class="chat-active-view hidden" id="chat-active-view">
@@ -447,6 +453,6 @@
     <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=11"></script>
+  <script type="module" src="./js/app.js?v=12"></script>
 </body>
 </html>
