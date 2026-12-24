@@ -37,14 +37,33 @@ export const customAuth = {
       throw new Error('Username must be 3-20 chars (letters, numbers, underscore).');
     }
     const email = `${username.toLowerCase()}@voxo.io`;
+    const now = Date.now();
+    // Set pending session marker BEFORE signInWithEmailAndPassword so onAuthStateChanged doesn't race
+    sessionStorage.setItem(SESSION_META_KEY, JSON.stringify({
+      uid: 'pending',
+      issuedAt: now,
+      lastActive: now
+    }));
     try {
       const cred = await signInWithEmailAndPassword(auth, email, password);
       const user = cred.user;
-      const userSnap = await getDoc(doc(db, 'users', user.uid));
-      const userData = userSnap.exists() ? userSnap.data() : {};
+      sessionStorage.setItem(SESSION_META_KEY, JSON.stringify({
+        uid: user.uid,
+        issuedAt: now,
+        lastActive: now
+      }));
+
+      let userData = {};
+      try {
+        const userSnap = await getDoc(doc(db, 'users', user.uid));
+        userData = userSnap.exists() ? userSnap.data() : {};
+      } catch {
+        userData = {};
+      }
 
       if (userData.totpEnabled && userData.totpSecret) {
         if (!totpCode) {
+          sessionStorage.removeItem(SESSION_META_KEY);
           await fbSignOut(auth);
           const err = new Error('Enter your 6-digit Authy 2FA code.');
           err.needsTotp = true;
@@ -52,6 +71,7 @@ export const customAuth = {
         }
         const ok = await verifyTotp(userData.totpSecret, totpCode);
         if (!ok) {
+          sessionStorage.removeItem(SESSION_META_KEY);
           await fbSignOut(auth);
           const err = new Error('Invalid 2FA code. Try again.');
           err.needsTotp = true;
@@ -59,22 +79,16 @@ export const customAuth = {
         }
       }
 
-      const now = Date.now();
-      sessionStorage.setItem(SESSION_META_KEY, JSON.stringify({
-        uid: user.uid,
-        issuedAt: now,
-        lastActive: now
-      }));
-
-      await setDoc(doc(db, 'users', user.uid), {
+      setDoc(doc(db, 'users', user.uid), {
         uid: user.uid,
         username: user.displayName || username,
         usernameLower: username.toLowerCase(),
         isOnline: true,
         lastSeen: serverTimestamp()
-      }, { merge: true });
+      }, { merge: true }).catch(() => {});
       return user;
     } catch (err) {
+      sessionStorage.removeItem(SESSION_META_KEY);
       if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') {
         throw new Error('Invalid username or password.');
       }
