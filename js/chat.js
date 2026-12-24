@@ -81,6 +81,9 @@ const chatEngine = {
 
   onUserSignedIn(user) {
     this.currentUser = user;
+    this.sidebarSearch = '';
+    const sInput = document.getElementById('sidebar-search-input');
+    if (sInput) sInput.value = '';
     this.showScreen('chat-screen');
     this.closeChat();
     customAuth.updateOnlineStatus(true);

@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./css/styles.css?v=8">
+  <link rel="stylesheet" href="./css/styles.css?v=9">
   <title>Voxo — Private Chat</title>
 </head>
 <body>
@@ -111,7 +111,7 @@
             </div>
           </div>
           <div class="sidebar-search-bar">
-            <input type="search" id="sidebar-search-input" placeholder="Search chats..." aria-label="Search chats" autocomplete="off">
+            <input type="text" id="sidebar-search-input" name="voxo_chat_filter" placeholder="Search chats..." aria-label="Search chats" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')">
             <div class="sidebar-filters">
               <button type="button" class="filter-pill active" data-filter="all">All</button>
               <button type="button" class="filter-pill" data-filter="unread">Unread</button>
@@ -446,6 +446,6 @@
     <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=8"></script>
+  <script type="module" src="./js/app.js?v=9"></script>
 </body>
 </html>
