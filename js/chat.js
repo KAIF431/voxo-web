@@ -233,15 +233,19 @@ const chatEngine = {
     const list = document.getElementById('sidebar-chats-list');
     if (!list) return;
     list.innerHTML = '';
-    const lastMsg = this.messages.length > 0 ? this.messages[this.messages.length - 1] : null;
-    this.peers.forEach((peer) => {
+    const sorted = [...this.peers].sort((a, b) => {
+      const ta = a.lastMessageTime?.toDate ? a.lastMessageTime.toDate().getTime() : 0;
+      const tb = b.lastMessageTime?.toDate ? b.lastMessageTime.toDate().getTime() : 0;
+      return tb - ta;
+    });
+    sorted.forEach((peer) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `sidebar-chat-item ${this.currentPeer?.uid === peer.uid ? 'active' : ''}`;
-      const preview = lastMsg
-        ? (lastMsg.deleted ? 'Message deleted' : (lastMsg.text || (lastMsg.mediaType === 'video' ? 'Video' : 'Photo')))
-        : (peer.isOnline ? 'Online' : 'Offline');
-      const timeStr = lastMsg?.timestamp ? this.formatTime(lastMsg.timestamp) : '';
+      const preview = peer.lastMessage
+        ? peer.lastMessage
+        : (peer.isOnline ? 'Online' : 'Say hello!');
+      const timeStr = peer.lastMessageTime ? this.formatTime(peer.lastMessageTime) : '';
       btn.innerHTML = `
         <div class="avatar-sm">${escapeHtml((peer.username || 'V').charAt(0).toUpperCase())}</div>
         <div class="sidebar-chat-meta">
