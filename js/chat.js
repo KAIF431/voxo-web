@@ -150,8 +150,16 @@ const chatEngine = {
     if (nameEl) nameEl.textContent = peer.username || 'Partner';
     if (avatarEl) avatarEl.textContent = (peer.username || 'V').charAt(0).toUpperCase();
     if (statusEl) {
-      statusEl.textContent = peer.isOnline ? 'Online' : 'Offline';
-      statusEl.classList.toggle('online', Boolean(peer.isOnline));
+      const lastMs = peer.lastSeen?.toDate ? peer.lastSeen.toDate().getTime() : 0;
+      const isOnline = Boolean(peer.isOnline) || (lastMs > 0 && Date.now() - lastMs < 45000);
+      if (isOnline) {
+        statusEl.textContent = 'Online';
+      } else if (lastMs > 0) {
+        statusEl.textContent = `Last seen ${this.formatTime(peer.lastSeen)}`;
+      } else {
+        statusEl.textContent = 'Offline';
+      }
+      statusEl.classList.toggle('online', isOnline);
     }
   },
 

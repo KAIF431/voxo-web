@@ -55,8 +55,18 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!navigator.onLine) offlineBanner?.classList.remove('hidden');
 
   document.addEventListener('visibilitychange', () => {
-    customAuth.updateOnlineStatus(!document.hidden);
+    customAuth.updateOnlineStatus(!document.hidden && navigator.onLine);
   });
+
+  window.addEventListener('beforeunload', () => {
+    customAuth.updateOnlineStatus(false);
+  });
+
+  setInterval(() => {
+    if (!document.hidden && navigator.onLine) {
+      customAuth.updateOnlineStatus(true);
+    }
+  }, 20000);
 
   // PWA Service Worker registration
   if ('serviceWorker' in navigator) {
