@@ -387,7 +387,14 @@ const chatEngine = {
 
     sorted.forEach((peer) => {
       const chatId = peer.chatId || getChatId(this.currentUser?.uid, peer.uid);
-      const unread = this.chatUnreadMap[chatId] || 0;
+      const myUid = this.currentUser?.uid;
+      const isIncomingUnread = Boolean(
+        peer.lastMessage &&
+        peer.lastMessageSender &&
+        peer.lastMessageSender !== myUid &&
+        !(Array.isArray(peer.lastMessageReadBy) && peer.lastMessageReadBy.includes(myUid))
+      );
+      const unread = this.chatUnreadMap[chatId] || (isIncomingUnread ? 1 : 0);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `sidebar-chat-item ${this.currentPeer?.uid === peer.uid ? 'active' : ''}`;
@@ -396,7 +403,7 @@ const chatEngine = {
         : (peer.isOnline ? 'Online' : 'Say hello!');
       const timeStr = peer.lastMessageTime ? this.formatTime(peer.lastMessageTime) : '';
       let tickHtml = '';
-      if (peer.lastMessage && peer.lastMessageSender === this.currentUser?.uid) {
+      if (peer.lastMessage && peer.lastMessageSender === myUid) {
         const isRead = Array.isArray(peer.lastMessageReadBy) && peer.lastMessageReadBy.includes(peer.uid);
         tickHtml = `<span class="msg-tick ${isRead ? 'read' : ''}">${isRead ? '✓✓' : '✓'}</span> `;
       }
@@ -408,7 +415,7 @@ const chatEngine = {
             <span class="sidebar-chat-time">${escapeHtml(timeStr)}</span>
           </div>
           <div class="sidebar-chat-row">
-            <span class="sidebar-chat-preview">${tickHtml}${escapeHtml(preview)}</span>
+            <span class="sidebar-chat-preview" style="${unread > 0 ? 'color:var(--text-main);font-weight:600;' : ''}">${tickHtml}${escapeHtml(preview)}</span>
             ${unread > 0 ? `<span class="unread-badge">${unread}</span>` : ''}
           </div>
         </div>
@@ -452,7 +459,6 @@ const chatEngine = {
 
     this.currentPeer = peer;
     this.updatePeerHeader(peer);
-    this.renderDrawerPeers();
 
     const chatId = getChatId(me.uid, peer.uid);
     this.currentChatId = chatId;
@@ -877,19 +883,27 @@ const chatEngine = {
         const data = JSON.parse(xhr.responseText);
         const url = data.secure_url;
         const mediaType = file.type.startsWith('video/') ? 'video' : 'image';
+        const myUid = this.currentUser.uid;
         await addDoc(collection(db, 'chats', this.currentChatId, 'messages'), {
-          senderId: this.currentUser.uid,
+          senderId: myUid,
           senderName: this.currentUser.displayName || 'User',
           text: '',
           mediaUrl: url,
           mediaType,
           type: mediaType,
           timestamp: serverTimestamp(),
+          readBy: [myUid],
           reactions: {},
           pinned: false,
           deleted: false,
           edited: false
         });
+        await setDoc(doc(db, 'chats', this.currentChatId), {
+          lastMessage: mediaType === 'video' ? 'Sent a video' : 'Sent a photo',
+          lastMessageSender: myUid,
+          lastMessageReadBy: [myUid],
+          lastMessageTime: serverTimestamp()
+        }, { merge: true });
       } catch (err) {
         showToast(`Upload error: ${err.message}`);
       }
