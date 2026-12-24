@@ -21,19 +21,19 @@
 }
 
 [data-theme="light"] {
-  --bg-outer: #e9eef2;
-  --bg-main: #f8fafc;
+  --bg-outer: #e2e8f0;
+  --bg-main: #f1f5f9;
   --bg-card: #ffffff;
-  --bg-elevated: #eff4f7;
-  --bg-glass: rgba(255, 255, 255, 0.86);
+  --bg-elevated: #e8eef5;
+  --bg-glass: rgba(255, 255, 255, 0.9);
   --text-main: #0f172a;
   --text-muted: #64748b;
-  --border-color: rgba(15, 23, 42, 0.08);
+  --border-color: rgba(15, 23, 42, 0.09);
   --msg-sent-bg: linear-gradient(135deg, #0f766e 0%, #0891b2 100%);
   --msg-received-bg: #ffffff;
   --shadow: 0 16px 40px rgba(15, 23, 42, 0.08);
-  --bubble-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
-  --composer-shadow: 0 6px 24px rgba(15, 23, 42, 0.07);
+  --bubble-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+  --composer-shadow: 0 6px 24px rgba(15, 23, 42, 0.08);
 }
 
 *, *::before, *::after {
