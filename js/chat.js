@@ -9,6 +9,7 @@ import {
   updateDoc,
   addDoc,
   query,
+  where,
   orderBy,
   onSnapshot,
   serverTimestamp,
@@ -98,38 +99,94 @@ const chatEngine = {
     if (this.unsubUsers) { this.unsubUsers(); this.unsubUsers = null; }
     if (this.unsubChat) { this.unsubChat(); this.unsubChat = null; }
     if (this.unsubMessages) { this.unsubMessages(); this.unsubMessages = null; }
+    if (this.peerUnsubs) {
+      Object.values(this.peerUnsubs).forEach((u) => u && u());
+      this.peerUnsubs = {};
+    }
   },
 
   listenPeers() {
     if (this.unsubUsers) this.unsubUsers();
-    this.unsubUsers = onSnapshot(collection(db, 'users'), (snap) => {
-      const me = this.currentUser;
-      if (!me) return;
-      const others = [];
+    const me = this.currentUser;
+    if (!me) return;
+
+    // Only load chats where THIS user is a participant (never list unrelated accounts)
+    const chatsQ = query(
+      collection(db, 'chats'),
+      where('participants', 'array-contains', me.uid)
+    );
+
+    this.peerUnsubs = this.peerUnsubs || {};
+    this.unsubUsers = onSnapshot(chatsQ, (snap) => {
+      const chatPeers = [];
       snap.forEach((d) => {
         const data = d.data();
-        if (data.uid && data.uid !== me.uid) others.push(data);
+        const peerUid = (data.participants || []).find((u) => u !== me.uid);
+        if (!peerUid) return;
+        const fallbackName = data.participantNames?.[peerUid] || 'Partner';
+        chatPeers.push({
+          uid: peerUid,
+          username: fallbackName,
+          lastMessage: data.lastMessage || '',
+          lastMessageTime: data.lastMessageTime || null
+        });
+        if (!this.peerUnsubs[peerUid]) {
+          this.peerUnsubs[peerUid] = onSnapshot(doc(db, 'users', peerUid), (uSnap) => {
+            if (!uSnap.exists()) return;
+            const uData = uSnap.data();
+            const idx = this.peers.findIndex((p) => p.uid === peerUid);
+            if (idx >= 0) this.peers[idx] = { ...this.peers[idx], ...uData };
+            this.renderDrawerPeers();
+            this.renderSidebarPeers();
+            if (this.currentPeer?.uid === peerUid) {
+              this.currentPeer = { ...this.currentPeer, ...uData };
+              this.updatePeerHeader(this.currentPeer);
+            }
+          });
+        }
       });
-      this.peers = others;
+
+      this.peers = chatPeers.map((cp) => {
+        const prev = this.peers.find((p) => p.uid === cp.uid);
+        return prev ? { ...prev, ...cp } : cp;
+      });
       this.renderDrawerPeers();
       this.renderSidebarPeers();
 
-      if (others.length > 0) {
+      if (this.peers.length > 0) {
         const active = this.currentPeer
-          ? others.find((p) => p.uid === this.currentPeer.uid) || others[0]
-          : others[0];
+          ? this.peers.find((p) => p.uid === this.currentPeer.uid) || this.peers[0]
+          : this.peers[0];
         if (!this.currentPeer || this.currentPeer.uid !== active.uid) {
           this.openChatWith(active);
-        } else {
-          this.currentPeer = active;
-          this.updatePeerHeader(active);
         }
       } else {
-        document.getElementById('peer-name').textContent = 'Waiting for partner...';
-        document.getElementById('peer-status').textContent = 'Ask your partner to register';
+        document.getElementById('peer-name').textContent = 'No active chats';
+        document.getElementById('peer-status').textContent = 'Click + to start a 1-to-1 chat';
         document.getElementById('peer-status').classList.remove('online');
       }
     });
+  },
+
+  async startChatByUsername(rawUsername) {
+    const me = this.currentUser;
+    const errEl = document.getElementById('new-chat-error');
+    if (errEl) errEl.textContent = '';
+    const uname = String(rawUsername || '').trim().toLowerCase();
+    if (!uname) return;
+    if (uname === (me?.displayName || '').toLowerCase()) {
+      if (errEl) errEl.textContent = 'You cannot chat with yourself.';
+      return;
+    }
+    const snap = await getDoc(doc(db, 'usernames', uname));
+    if (!snap.exists()) {
+      if (errEl) errEl.textContent = 'User not found. Check exact username.';
+      return;
+    }
+    const data = snap.data();
+    document.getElementById('new-chat-modal')?.close();
+    document.getElementById('partner-username-input').value = '';
+    await this.openChatWith({ uid: data.uid, username: data.username || rawUsername });
   },
 
   renderDrawerPeers() {
@@ -993,6 +1050,22 @@ const chatEngine = {
         if (target === 'search') document.getElementById('search-modal').showModal();
         if (target === 'settings') document.getElementById('settings-modal').showModal();
       });
+    });
+
+    document.getElementById('new-chat-btn')?.addEventListener('click', () => {
+      document.getElementById('new-chat-error').textContent = '';
+      document.getElementById('new-chat-modal').showModal();
+      document.getElementById('partner-username-input').focus();
+    });
+    document.getElementById('drawer-new-chat-btn')?.addEventListener('click', () => {
+      this.toggleDrawer(false);
+      document.getElementById('new-chat-error').textContent = '';
+      document.getElementById('new-chat-modal').showModal();
+      document.getElementById('partner-username-input').focus();
+    });
+    document.getElementById('new-chat-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.startChatByUsername(document.getElementById('partner-username-input').value);
     });
 
     // Header shortcuts

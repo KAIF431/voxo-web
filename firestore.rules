@@ -1,16 +1,18 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Usernames lookup (public read for uniqueness check, create by owner)
+    // Usernames lookup (exact doc get only; never allow listing all usernames)
     match /usernames/{username} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if false;
       allow create: if request.auth != null
         && request.resource.data.uid == request.auth.uid;
     }
 
-    // Users profiles (authenticated users can read peer status, only owner writes)
+    // Users profiles (exact doc get for chat partners only; never allow listing all users)
     match /users/{uid} {
-      allow read: if request.auth != null;
+      allow get: if request.auth != null;
+      allow list: if false;
       allow write: if request.auth != null && request.auth.uid == uid;
     }
 

@@ -97,6 +97,13 @@
         <aside class="chat-sidebar" id="chat-sidebar" aria-label="Chats">
           <div class="sidebar-top">
             <span class="sidebar-title">Chats</span>
+            <button type="button" class="btn-icon" id="new-chat-btn" aria-label="Start 1-to-1 chat" title="Start Chat by Username">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                <line x1="12" y1="8" x2="12" y2="14"></line>
+                <line x1="9" y1="11" x2="15" y2="11"></line>
+              </svg>
+            </button>
           </div>
           <div class="sidebar-list" id="sidebar-chats-list"></div>
         </aside>
@@ -250,6 +257,9 @@
           </button>
         </header>
         <div class="drawer-peers" id="drawer-peers"></div>
+        <div style="padding:8px 8px 0;">
+          <button type="button" class="btn btn-primary btn-block btn-sm" id="drawer-new-chat-btn">+ Start Chat by Username</button>
+        </div>
         <nav class="drawer-nav">
           <ul>
             <li><button type="button" class="drawer-item" data-screen="pinned">Pinned Messages</button></li>
@@ -261,6 +271,28 @@
         </nav>
       </div>
     </aside>
+
+    <!-- Start 1-to-1 Chat Modal -->
+    <dialog class="modal" id="new-chat-modal" aria-labelledby="new-chat-title">
+      <div class="modal-card">
+        <header class="modal-header">
+          <h2 id="new-chat-title">Start 1-to-1 Chat</h2>
+          <button type="button" class="btn-icon modal-close-btn" data-close="new-chat-modal" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </header>
+        <div class="modal-body">
+          <form id="new-chat-form">
+            <div class="form-group">
+              <label for="partner-username-input">Partner's Exact Username</label>
+              <input type="text" id="partner-username-input" required placeholder="Enter exact username" autocomplete="off">
+              <span class="error" id="new-chat-error"></span>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Open Private Chat</button>
+          </form>
+        </div>
+      </div>
+    </dialog>
 
     <!-- Settings Modal -->
     <dialog class="modal" id="settings-modal" aria-labelledby="settings-title">
