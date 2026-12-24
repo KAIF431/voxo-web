@@ -1,30 +1,30 @@
 /* Voxo — TelecomHub-Inspired Teal & Dark Theme (Mobile-First 320px+) */
 :root {
-  --primary: #008080;
-  --primary-hover: #006666;
-  --accent: #14b8a6;
-  --bg-main: #0f1418;
-  --bg-card: #192228;
-  --bg-elevated: #222d35;
-  --text-main: #e6edf3;
-  --text-muted: #8b9ba5;
-  --border-color: #2a363e;
-  --msg-sent-bg: #005c5c;
-  --msg-received-bg: #1e2930;
-  --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-  --success: #22c55e;
+  --primary: #008069;
+  --primary-hover: #016b58;
+  --accent: #00a884;
+  --bg-main: #0b141a;
+  --bg-card: #111b21;
+  --bg-elevated: #202c33;
+  --text-main: #e9edef;
+  --text-muted: #8696a0;
+  --border-color: #222e35;
+  --msg-sent-bg: #005c4b;
+  --msg-received-bg: #202c33;
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+  --success: #00a884;
   --danger: #ef4444;
 }
 
 [data-theme="light"] {
-  --bg-main: #f3f6f6;
+  --bg-main: #efeae2;
   --bg-card: #ffffff;
-  --bg-elevated: #e9f0ef;
-  --text-main: #142220;
-  --text-muted: #5b6e6b;
-  --border-color: #d4e0de;
-  --msg-sent-bg: #007373;
-  --msg-received-bg: #e4eceb;
+  --bg-elevated: #f0f2f5;
+  --text-main: #111b21;
+  --text-muted: #667781;
+  --border-color: #e9edef;
+  --msg-sent-bg: #d9fdd3;
+  --msg-received-bg: #ffffff;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
 }
 
@@ -584,15 +584,15 @@ html, body {
 
 .msg-row.sent .msg-bubble {
   background: var(--msg-sent-bg);
-  color: #fff;
-  border-bottom-right-radius: 4px;
+  color: var(--text-main);
+  border-top-right-radius: 3px;
 }
 
 .msg-row.received .msg-bubble {
   background: var(--msg-received-bg);
   color: var(--text-main);
   border: 1px solid var(--border-color);
-  border-bottom-left-radius: 4px;
+  border-top-left-radius: 3px;
 }
 
 .msg-bubble.deleted {

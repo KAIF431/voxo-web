@@ -28,6 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('header-theme-btn')?.addEventListener('click', () => {
     const curr = document.documentElement.getAttribute('data-theme');
     applyTheme(curr === 'light' ? 'dark' : 'light');
+    document.getElementById('drawer')?.classList.add('hidden');
   });
 
   document.querySelectorAll('input[name="theme"]').forEach((radio) => {

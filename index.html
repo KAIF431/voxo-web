@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./css/styles.css?v=6">
+  <link rel="stylesheet" href="./css/styles.css?v=7">
   <title>Voxo — Private Chat</title>
 </head>
 <body>
@@ -130,40 +130,27 @@
       </div>
 
       <div class="chat-active-view hidden" id="chat-active-view">
-      <!-- Header -->
+      <!-- Header (Clean WhatsApp-style: Back, Avatar+Name, Search, More) -->
       <header class="chat-header" role="banner">
-        <button type="button" class="btn-icon" id="close-chat-btn" aria-label="Close chat" title="Close chat (Esc)">
+        <button type="button" class="btn-icon" id="close-chat-btn" aria-label="Back to chats" title="Back (Esc)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <polyline points="15 18 9 12 15 6"></polyline>
-          </svg>
-        </button>
-        <button type="button" class="btn-icon" id="menu-btn" aria-label="Menu" aria-expanded="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <line x1="3" y1="12" x2="21" y2="12"></line>
-            <line x1="3" y1="6" x2="21" y2="6"></line>
-            <line x1="3" y1="18" x2="21" y2="18"></line>
           </svg>
         </button>
 
         <div class="chat-header-info" id="chat-header-info">
           <div class="avatar-sm" id="peer-avatar">V</div>
           <div class="peer-meta">
-            <span class="peer-name" id="peer-name">Waiting for partner...</span>
+            <span class="peer-name" id="peer-name">Partner</span>
             <span class="peer-status" id="peer-status">Offline</span>
           </div>
         </div>
 
         <div class="chat-header-actions">
-          <button type="button" class="btn-icon" id="notif-btn" aria-label="Enable notifications" title="Notifications">
+          <button type="button" class="btn-icon" id="notif-btn" aria-label="Notifications" title="Notifications">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
               <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-            </svg>
-          </button>
-          <button type="button" class="btn-icon" id="pinned-open-btn" aria-label="Pinned messages" title="Pinned Messages">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M12 17v5"></path>
-              <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path>
             </svg>
           </button>
           <button type="button" class="btn-icon" id="search-open-btn" aria-label="Search messages" title="Search">
@@ -172,17 +159,11 @@
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
           </button>
-          <button type="button" class="btn-icon" id="header-theme-btn" aria-label="Toggle theme" title="Toggle Light/Dark">
-            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <circle cx="12" cy="12" r="5"></circle>
-              <line x1="12" y1="1" x2="12" y2="3"></line>
-              <line x1="12" y1="21" x2="12" y2="23"></line>
-              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-              <line x1="1" y1="12" x2="3" y2="12"></line>
-              <line x1="21" y1="12" x2="23" y2="12"></line>
-              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          <button type="button" class="btn-icon" id="menu-btn" aria-label="Chat options" title="More options" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="1"></circle>
+              <circle cx="12" cy="5" r="1"></circle>
+              <circle cx="12" cy="19" r="1"></circle>
             </svg>
           </button>
         </div>
@@ -284,8 +265,9 @@
           <ul>
             <li><button type="button" class="drawer-item" data-screen="pinned">Pinned Messages</button></li>
             <li><button type="button" class="drawer-item" data-screen="search">Search Messages</button></li>
+            <li><button type="button" class="drawer-item" id="header-theme-btn">Switch Light / Dark Theme</button></li>
             <li><button type="button" class="drawer-item" id="clear-chat-btn">Clear Current Chat</button></li>
-            <li><button type="button" class="drawer-item" data-screen="settings">Settings</button></li>
+            <li><button type="button" class="drawer-item" data-screen="settings">Settings & Security</button></li>
             <li class="divider"></li>
             <li><button type="button" class="drawer-item danger" id="logout-btn">Sign Out</button></li>
           </ul>
@@ -464,6 +446,6 @@
     <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=6"></script>
+  <script type="module" src="./js/app.js?v=7"></script>
 </body>
 </html>
