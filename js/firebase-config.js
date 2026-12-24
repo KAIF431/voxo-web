@@ -1,6 +1,6 @@
 // Voxo Firebase & Free Media Config
 export const firebaseConfig = {
-  apiKey: "AIzaSyApqUowOBllRyFsxqEGsU1kKCNSh-4oqQ",
+  apiKey: "AIzaSyApqUowOBllRyFsxqEGsU1kKCNS6h-4oqQ",
   authDomain: "voxo-web.firebaseapp.com",
   projectId: "voxo-web",
   storageBucket: "voxo-web.firebasestorage.app",
