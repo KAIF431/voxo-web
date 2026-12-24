@@ -2,7 +2,6 @@
 import {
   auth,
   db,
-  storage,
   collection,
   doc,
   getDoc,
@@ -12,11 +11,9 @@ import {
   query,
   orderBy,
   onSnapshot,
-  serverTimestamp,
-  storageRef,
-  uploadBytesResumable,
-  getDownloadURL
+  serverTimestamp
 } from './firebase.js';
+import { cloudinaryConfig } from './firebase-config.js';
 import { customAuth, getChatId } from './auth.js';
 
 const MAX_MEDIA_BYTES = 50 * 1024 * 1024; // Strict 50MB limit
@@ -408,28 +405,43 @@ const chatEngine = {
       return;
     }
 
+    const { cloudName, uploadPreset } = cloudinaryConfig || {};
+    if (!cloudName || !uploadPreset) {
+      showToast('Media upload setup pending: add Cloudinary cloudName & uploadPreset.');
+      return;
+    }
+
     const progressWrap = document.getElementById('upload-progress');
     const progressLabel = document.getElementById('upload-label');
     const progressFill = document.getElementById('upload-fill');
     progressWrap.classList.remove('hidden');
 
-    const safeName = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-    const ref = storageRef(storage, `chats/${this.currentChatId}/${safeName}`);
-    const task = uploadBytesResumable(ref, file, { contentType: file.type });
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('upload_preset', uploadPreset);
+    formData.append('folder', `voxo/${this.currentChatId}`);
 
-    task.on(
-      'state_changed',
-      (snap) => {
-        const pct = Math.round((snap.bytesTransferred / snap.totalBytes) * 100);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/auto/upload`);
+
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) {
+        const pct = Math.round((e.loaded / e.total) * 100);
         progressLabel.textContent = `Uploading... ${pct}%`;
         progressFill.style.width = `${pct}%`;
-      },
-      (err) => {
-        progressWrap.classList.add('hidden');
-        showToast(`Upload failed: ${err.message}`);
-      },
-      async () => {
-        const url = await getDownloadURL(task.snapshot.ref);
+      }
+    };
+
+    xhr.onload = async () => {
+      progressWrap.classList.add('hidden');
+      progressFill.style.width = '0%';
+      if (xhr.status < 200 || xhr.status >= 300) {
+        showToast('Upload failed. Check Cloudinary preset.');
+        return;
+      }
+      try {
+        const data = JSON.parse(xhr.responseText);
+        const url = data.secure_url;
         const mediaType = file.type.startsWith('video/') ? 'video' : 'image';
         await addDoc(collection(db, 'chats', this.currentChatId, 'messages'), {
           senderId: this.currentUser.uid,
@@ -444,10 +456,18 @@ const chatEngine = {
           deleted: false,
           edited: false
         });
-        progressWrap.classList.add('hidden');
-        progressFill.style.width = '0%';
+      } catch (err) {
+        showToast(`Upload error: ${err.message}`);
       }
-    );
+    };
+
+    xhr.onerror = () => {
+      progressWrap.classList.add('hidden');
+      progressFill.style.width = '0%';
+      showToast('Network error during upload.');
+    };
+
+    xhr.send(formData);
   },
 
   async toggleReaction(msgId, emoji) {

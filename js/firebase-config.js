@@ -1,4 +1,4 @@
-// voxo-chat/public/js/firebase-config.js
+// Voxo Firebase & Free Media Config
 export const firebaseConfig = {
   apiKey: "AIzaSyApqUowOBllRyFsxqEGsU1kKCNSh-4oqQ",
   authDomain: "voxo-web.firebaseapp.com",
@@ -7,4 +7,10 @@ export const firebaseConfig = {
   messagingSenderId: "15553763738",
   appId: "1:15553763738:web:89e5f4350455a925400223",
   measurementId: "G-7TLH17SXFC"
+};
+
+// Free Cloudinary (₹0, No Card) for Photos & Videos (up to 50MB)
+export const cloudinaryConfig = {
+  cloudName: "",
+  uploadPreset: ""
 };

@@ -1,4 +1,4 @@
-// Firebase v10 Modular SDK Setup for Voxo
+// Firebase v10 Modular SDK Setup for Voxo (Auth + Firestore)
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {
   getAuth,
@@ -22,18 +22,11 @@ import {
   serverTimestamp,
   enableIndexedDbPersistence
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import {
-  getStorage,
-  ref as storageRef,
-  uploadBytesResumable,
-  getDownloadURL
-} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
 import { firebaseConfig } from './firebase-config.js';
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
-const storage = getStorage(app);
 
 // Enable offline Firestore persistence quietly
 enableIndexedDbPersistence(db).catch(() => {});
@@ -42,7 +35,6 @@ export {
   app,
   auth,
   db,
-  storage,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -57,8 +49,5 @@ export {
   query,
   orderBy,
   onSnapshot,
-  serverTimestamp,
-  storageRef,
-  uploadBytesResumable,
-  getDownloadURL
+  serverTimestamp
 };
