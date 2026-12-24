@@ -737,7 +737,7 @@ const chatEngine = {
   },
 
   markMessagesAsRead() {
-    if (document.hidden || !this.currentChatId || !this.currentUser) return;
+    if (document.hidden || !document.hasFocus() || !this.currentChatId || !this.currentUser) return;
     const myUid = this.currentUser.uid;
     let markedAny = false;
     this.messages.forEach((msg) => {
@@ -1219,47 +1219,6 @@ const chatEngine = {
       showToast('Chat cleared.');
     });
 
-    // Resizable sidebar on desktop
-    const sidebarEl = document.getElementById('chat-sidebar');
-    const resizerEl = document.getElementById('sidebar-resizer');
-    const savedW = localStorage.getItem('voxo-sidebar-width');
-    if (sidebarEl && savedW) sidebarEl.style.width = `${savedW}px`;
-    if (sidebarEl && resizerEl) {
-      let dragging = false;
-      resizerEl.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        dragging = true;
-        resizerEl.classList.add('dragging');
-      });
-      window.addEventListener('mousemove', (e) => {
-        if (!dragging) return;
-        const w = Math.min(520, Math.max(240, e.clientX));
-        sidebarEl.style.width = `${w}px`;
-      });
-      window.addEventListener('mouseup', () => {
-        if (!dragging) return;
-        dragging = false;
-        resizerEl.classList.remove('dragging');
-        localStorage.setItem('voxo-sidebar-width', parseInt(sidebarEl.style.width, 10) || 300);
-      });
-    }
-
-    // Mobile keyboard & viewport resize scroll polish
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', () => {
-        const appEl = document.getElementById('app');
-        if (appEl) appEl.style.height = `${window.visualViewport.height}px`;
-        const box = document.getElementById('messages-container');
-        if (box) box.scrollTop = box.scrollHeight;
-      });
-    }
-    msgInput?.addEventListener('focus', () => {
-      setTimeout(() => {
-        const box = document.getElementById('messages-container');
-        if (box) box.scrollTop = box.scrollHeight;
-      }, 250);
-    });
-
     // Drawer
     document.getElementById('menu-btn')?.addEventListener('click', () => this.toggleDrawer(true));
     document.getElementById('sidebar-menu-btn')?.addEventListener('click', () => this.toggleDrawer(true));
@@ -1346,47 +1305,6 @@ const chatEngine = {
       await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
       await setDoc(doc(db, 'chats', this.currentChatId), { lastMessage: '' }, { merge: true });
       showToast('Chat cleared.');
-    });
-
-    // Resizable sidebar on desktop
-    const sidebarEl = document.getElementById('chat-sidebar');
-    const resizerEl = document.getElementById('sidebar-resizer');
-    const savedW = localStorage.getItem('voxo-sidebar-width');
-    if (sidebarEl && savedW) sidebarEl.style.width = `${savedW}px`;
-    if (sidebarEl && resizerEl) {
-      let dragging = false;
-      resizerEl.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        dragging = true;
-        resizerEl.classList.add('dragging');
-      });
-      window.addEventListener('mousemove', (e) => {
-        if (!dragging) return;
-        const w = Math.min(520, Math.max(240, e.clientX));
-        sidebarEl.style.width = `${w}px`;
-      });
-      window.addEventListener('mouseup', () => {
-        if (!dragging) return;
-        dragging = false;
-        resizerEl.classList.remove('dragging');
-        localStorage.setItem('voxo-sidebar-width', parseInt(sidebarEl.style.width, 10) || 300);
-      });
-    }
-
-    // Mobile keyboard & viewport resize scroll polish
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', () => {
-        const appEl = document.getElementById('app');
-        if (appEl) appEl.style.height = `${window.visualViewport.height}px`;
-        const box = document.getElementById('messages-container');
-        if (box) box.scrollTop = box.scrollHeight;
-      });
-    }
-    msgInput?.addEventListener('focus', () => {
-      setTimeout(() => {
-        const box = document.getElementById('messages-container');
-        if (box) box.scrollTop = box.scrollHeight;
-      }, 250);
     });
 
     // Drawer items
