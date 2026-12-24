@@ -16,14 +16,9 @@ function applyTheme(mode) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Init theme & wallpaper (default: Light)
+  // Init theme (default: Light)
   const savedTheme = localStorage.getItem('voxo-theme') || 'light';
   applyTheme(savedTheme);
-
-  const savedWall = localStorage.getItem('voxo-wallpaper') || 'dots';
-  if (savedWall === 'none') {
-    document.getElementById('messages-container')?.classList.add('wallpaper-none');
-  }
 
   document.getElementById('header-theme-btn')?.addEventListener('click', () => {
     const curr = document.documentElement.getAttribute('data-theme');

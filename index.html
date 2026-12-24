@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css?v=28">
+  <link rel="stylesheet" href="./css/styles.css?v=29">
   <title>Voxo — Private Chat</title>
 </head>
 <body>
@@ -123,10 +123,6 @@
           </div>
           <div class="sidebar-search-bar">
             <input type="text" id="sidebar-search-input" name="voxo_chat_filter" placeholder="Search chats..." aria-label="Search chats" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')">
-            <div class="sidebar-filters">
-              <button type="button" class="filter-pill active" data-filter="all">All</button>
-              <button type="button" class="filter-pill" data-filter="unread">Unread</button>
-            </div>
           </div>
           <div class="sidebar-requests hidden" id="sidebar-requests"></div>
           <div class="sidebar-list" id="sidebar-chats-list"></div>
@@ -207,6 +203,12 @@
           </svg>
         </button>
       </main>
+
+      <!-- Live In-Chat Presence / Typing Pill (Non-avatar pulsing radar) -->
+      <div class="presence-bar hidden" id="presence-bar" aria-live="polite">
+        <span class="presence-pulse" id="presence-pulse"></span>
+        <span class="presence-label" id="presence-label"></span>
+      </div>
 
       <!-- Upload Progress -->
       <div class="upload-progress hidden" id="upload-progress">
@@ -330,13 +332,6 @@
             </div>
           </section>
           <section class="settings-section">
-            <h3>Chat Wallpaper</h3>
-            <div class="wallpaper-options" id="wallpaper-options">
-              <button type="button" class="wallpaper-option active" data-wallpaper="dots">Teal Dots</button>
-              <button type="button" class="wallpaper-option" data-wallpaper="none">Solid</button>
-            </div>
-          </section>
-          <section class="settings-section">
             <h3>Account Security</h3>
             <p class="hint" style="margin-bottom:8px;">Per-tab encrypted session (4h idle / 12h max timeout).</p>
             <div class="settings-actions" style="margin-bottom:10px;">
@@ -346,13 +341,6 @@
               <input type="password" id="curr-pass-input" placeholder="Current password" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);">
               <input type="password" id="new-pass-input" placeholder="New password (8+ chars, letter + number)" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);">
               <button type="button" class="btn btn-primary btn-sm" id="change-pass-btn">Update Password</button>
-            </div>
-          </section>
-          <section class="settings-section">
-            <h3>Data & Storage</h3>
-            <div class="settings-actions">
-              <button type="button" class="btn btn-secondary" id="export-chat">Export Chat (.txt)</button>
-              <button type="button" class="btn btn-secondary" id="clear-cache">Clear Offline Cache</button>
             </div>
           </section>
           <section class="settings-section">
@@ -398,12 +386,39 @@
       </div>
     </dialog>
 
-    <!-- Media Preview Modal -->
+    <!-- Media Preview Modal (with Download) -->
     <dialog class="modal modal-full" id="media-modal" aria-label="Media preview">
-      <button type="button" class="btn-icon modal-close-btn media-modal-close" data-close="media-modal" aria-label="Close">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-      </button>
+      <div class="media-modal-actions">
+        <a class="btn-icon media-modal-btn" id="media-download-btn" href="#" download target="_blank" rel="noopener" aria-label="Download media" title="Download">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+        </a>
+        <button type="button" class="btn-icon modal-close-btn media-modal-btn" data-close="media-modal" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
       <div class="media-container" id="media-container"></div>
+    </dialog>
+
+    <!-- Media Send Preview + Caption Modal -->
+    <dialog class="modal" id="media-send-modal" aria-labelledby="media-send-title">
+      <div class="modal-card">
+        <header class="modal-header">
+          <h2 id="media-send-title">Send Media</h2>
+          <button type="button" class="btn-icon" id="media-send-cancel-x" aria-label="Cancel">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </header>
+        <div class="modal-body">
+          <div class="media-send-preview" id="media-send-preview"></div>
+          <div class="form-group" style="margin-top:12px;margin-bottom:12px;">
+            <input type="text" id="media-caption-input" placeholder="Add a caption (optional)..." maxlength="1000" autocomplete="off">
+          </div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button type="button" class="btn btn-secondary btn-sm" id="media-send-cancel">Cancel</button>
+            <button type="button" class="btn btn-primary btn-sm" id="media-send-confirm">Send</button>
+          </div>
+        </div>
+      </div>
     </dialog>
 
     <!-- Emoji Picker -->
@@ -461,6 +476,6 @@
     <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=28"></script>
+  <script type="module" src="./js/app.js?v=29"></script>
 </body>
 </html>

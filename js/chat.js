@@ -64,11 +64,12 @@ const chatEngine = {
   knownMsgIds: new Set(),
   renderedMsgIds: new Set(),
   unreadCount: 0,
-  sidebarFilter: 'all',
   sidebarSearch: '',
   chatUnreadMap: {},
   chatInitialLoaded: false,
   knownLastMsgMap: {},
+  pendingMediaFile: null,
+  presenceTimer: null,
 
   init() {
     this.bindUIEvents();
@@ -227,8 +228,11 @@ const chatEngine = {
   },
 
   closeChat() {
+    this.sendPresence(false);
+    if (this.presenceTimer) { clearInterval(this.presenceTimer); this.presenceTimer = null; }
     if (this.unsubChat) { this.unsubChat(); this.unsubChat = null; }
     if (this.unsubMessages) { this.unsubMessages(); this.unsubMessages = null; }
+    document.getElementById('presence-bar')?.classList.add('hidden');
     this.currentPeer = null;
     this.currentChatId = null;
     this.messages = [];
@@ -371,10 +375,7 @@ const chatEngine = {
     const q = (this.sidebarSearch || '').trim().toLowerCase();
     const sorted = [...this.peers]
       .filter((p) => {
-        const nameMatch = !q || (p.username || '').toLowerCase().includes(q) || (p.lastMessage || '').toLowerCase().includes(q);
-        const unread = this.chatUnreadMap[p.chatId || getChatId(this.currentUser?.uid, p.uid)] || 0;
-        const filterMatch = this.sidebarFilter !== 'unread' || unread > 0;
-        return nameMatch && filterMatch;
+        return !q || (p.username || '').toLowerCase().includes(q) || (p.lastMessage || '').toLowerCase().includes(q);
       })
       .sort((a, b) => {
         const getMs = (p) => {
@@ -487,15 +488,41 @@ const chatEngine = {
     }
 
     if (this.unsubChat) this.unsubChat();
+    this.sendPresence(true);
+    if (this.presenceTimer) clearInterval(this.presenceTimer);
+    this.presenceTimer = setInterval(() => {
+      if (this.currentChatId && !document.hidden && document.hasFocus()) {
+        this.sendPresence(true);
+      }
+    }, 10000);
+
     this.unsubChat = onSnapshot(chatRef, (snap) => {
       const data = snap.data();
       const typingEl = document.getElementById('typing-indicator');
-      if (!typingEl || !data) return;
+      const presBar = document.getElementById('presence-bar');
+      const presLabel = document.getElementById('presence-label');
+      if (!data) return;
       const peerTypingTs = data.typing?.[peer.uid] || 0;
       const isTyping = Date.now() - peerTypingTs < 4500;
-      typingEl.classList.toggle('hidden', !isTyping);
-      if (isTyping) {
-        document.getElementById('typing-text').textContent = `${peer.username} is typing...`;
+      const peerPresTs = data.presence?.[peer.uid] || 0;
+      const isHere = Date.now() - peerPresTs < 18000;
+
+      if (typingEl) {
+        typingEl.classList.toggle('hidden', !isTyping);
+        if (isTyping) {
+          document.getElementById('typing-text').textContent = `${peer.username} is typing...`;
+        }
+      }
+      if (presBar && presLabel) {
+        if (isTyping) {
+          presBar.classList.remove('hidden');
+          presLabel.textContent = `${peer.username} is typing...`;
+        } else if (isHere) {
+          presBar.classList.remove('hidden');
+          presLabel.textContent = `${peer.username} is in this chat`;
+        } else {
+          presBar.classList.add('hidden');
+        }
       }
     });
 
@@ -929,6 +956,27 @@ const chatEngine = {
       return;
     }
 
+    this.pendingMediaFile = file;
+    const previewBox = document.getElementById('media-send-preview');
+    const captionInput = document.getElementById('media-caption-input');
+    const modal = document.getElementById('media-send-modal');
+    if (captionInput) captionInput.value = '';
+    const objUrl = URL.createObjectURL(file);
+    const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+    if (previewBox) {
+      previewBox.innerHTML = file.type.startsWith('video/')
+        ? `<video src="${objUrl}" controls></video><span class="media-send-meta">${escapeHtml(file.name)} · ${sizeMb} MB</span>`
+        : `<img src="${objUrl}" alt="Preview"><span class="media-send-meta">${escapeHtml(file.name)} · ${sizeMb} MB</span>`;
+    }
+    modal?.showModal();
+  },
+
+  uploadPendingMedia(captionText = '') {
+    const file = this.pendingMediaFile;
+    this.pendingMediaFile = null;
+    if (!file || !this.currentChatId || !this.currentUser) return;
+
+    const { cloudName, uploadPreset } = cloudinaryConfig || {};
     const progressWrap = document.getElementById('upload-progress');
     const progressLabel = document.getElementById('upload-label');
     const progressFill = document.getElementById('upload-fill');
@@ -962,10 +1010,11 @@ const chatEngine = {
         const url = data.secure_url;
         const mediaType = file.type.startsWith('video/') ? 'video' : 'image';
         const myUid = this.currentUser.uid;
+        const cleanCaption = String(captionText || '').trim();
         await addDoc(collection(db, 'chats', this.currentChatId, 'messages'), {
           senderId: myUid,
           senderName: this.currentUser.displayName || 'User',
-          text: '',
+          text: cleanCaption,
           mediaUrl: url,
           mediaType,
           type: mediaType,
@@ -977,7 +1026,7 @@ const chatEngine = {
           edited: false
         });
         await setDoc(doc(db, 'chats', this.currentChatId), {
-          lastMessage: mediaType === 'video' ? 'Sent a video' : 'Sent a photo',
+          lastMessage: cleanCaption || (mediaType === 'video' ? 'Sent a video' : 'Sent a photo'),
           lastMessageSender: myUid,
           lastMessageReadBy: [myUid],
           lastMessageTime: serverTimestamp()
@@ -1100,10 +1149,19 @@ const chatEngine = {
   openMediaPreview(url, type) {
     const modal = document.getElementById('media-modal');
     const box = document.getElementById('media-container');
+    const dlBtn = document.getElementById('media-download-btn');
+    if (dlBtn) dlBtn.href = url;
     box.innerHTML = type === 'video'
       ? `<video src="${escapeHtml(url)}" controls autoplay></video>`
       : `<img src="${escapeHtml(url)}" alt="Preview">`;
     modal.showModal();
+  },
+
+  sendPresence(isPresent) {
+    if (!this.currentChatId || !this.currentUser) return;
+    updateDoc(doc(db, 'chats', this.currentChatId), {
+      [`presence.${this.currentUser.uid}`]: isPresent ? Date.now() : 0
+    }).catch(() => {});
   },
 
   renderEmojiGrid(category, searchTerm = '') {
@@ -1317,18 +1375,23 @@ const chatEngine = {
     // Reply cancel
     document.getElementById('cancel-reply-btn')?.addEventListener('click', () => this.clearReplyOrEdit());
 
-    // Sidebar search & filters
+    // Sidebar search
     document.getElementById('sidebar-search-input')?.addEventListener('input', (e) => {
       this.sidebarSearch = e.target.value;
       this.renderSidebarPeers();
     });
-    document.querySelectorAll('.filter-pill').forEach((pill) => {
-      pill.addEventListener('click', () => {
-        document.querySelectorAll('.filter-pill').forEach((p) => p.classList.remove('active'));
-        pill.classList.add('active');
-        this.sidebarFilter = pill.dataset.filter || 'all';
-        this.renderSidebarPeers();
-      });
+
+    // Media Send Preview Modal actions
+    const closeMediaSend = () => {
+      this.pendingMediaFile = null;
+      document.getElementById('media-send-modal')?.close();
+    };
+    document.getElementById('media-send-cancel')?.addEventListener('click', closeMediaSend);
+    document.getElementById('media-send-cancel-x')?.addEventListener('click', closeMediaSend);
+    document.getElementById('media-send-confirm')?.addEventListener('click', () => {
+      const cap = document.getElementById('media-caption-input')?.value || '';
+      document.getElementById('media-send-modal')?.close();
+      this.uploadPendingMedia(cap);
     });
 
     // Clear current chat
@@ -1410,10 +1473,13 @@ const chatEngine = {
       customAuth.signOut();
     });
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) {
+      if (document.hidden) {
+        this.sendPresence(false);
+      } else {
         this.unreadCount = 0;
         document.title = 'Voxo — Private Chat';
         this.updateAppAndFaviconBadge(0);
+        this.sendPresence(true);
         this.markMessagesAsRead();
       }
     });
@@ -1421,8 +1487,11 @@ const chatEngine = {
       this.unreadCount = 0;
       document.title = 'Voxo — Private Chat';
       this.updateAppAndFaviconBadge(0);
+      this.sendPresence(true);
       this.markMessagesAsRead();
     });
+    window.addEventListener('blur', () => this.sendPresence(false));
+    window.addEventListener('pagehide', () => this.sendPresence(false));
 
     this.updateNotifButton();
     document.getElementById('notif-btn')?.addEventListener('click', async () => {
@@ -1448,18 +1517,23 @@ const chatEngine = {
       }
     });
 
-    // Sidebar search & filters
+    // Sidebar search
     document.getElementById('sidebar-search-input')?.addEventListener('input', (e) => {
       this.sidebarSearch = e.target.value;
       this.renderSidebarPeers();
     });
-    document.querySelectorAll('.filter-pill').forEach((pill) => {
-      pill.addEventListener('click', () => {
-        document.querySelectorAll('.filter-pill').forEach((p) => p.classList.remove('active'));
-        pill.classList.add('active');
-        this.sidebarFilter = pill.dataset.filter || 'all';
-        this.renderSidebarPeers();
-      });
+
+    // Media Send Preview Modal actions
+    const closeMediaSend = () => {
+      this.pendingMediaFile = null;
+      document.getElementById('media-send-modal')?.close();
+    };
+    document.getElementById('media-send-cancel')?.addEventListener('click', closeMediaSend);
+    document.getElementById('media-send-cancel-x')?.addEventListener('click', closeMediaSend);
+    document.getElementById('media-send-confirm')?.addEventListener('click', () => {
+      const cap = document.getElementById('media-caption-input')?.value || '';
+      document.getElementById('media-send-modal')?.close();
+      this.uploadPendingMedia(cap);
     });
 
     // Clear current chat
@@ -1581,9 +1655,6 @@ const chatEngine = {
       container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
     });
 
-    // Settings actions
-    document.getElementById('export-chat')?.addEventListener('click', () => this.exportChat());
-
     // Force Logout All Devices
     document.getElementById('force-logout-all-btn')?.addEventListener('click', async () => {
       try {
@@ -1605,23 +1676,6 @@ const chatEngine = {
       } catch (err) {
         showToast(err.message);
       }
-    });
-    document.getElementById('clear-cache')?.addEventListener('click', async () => {
-      if ('caches' in window) {
-        const keys = await caches.keys();
-        await Promise.all(keys.map((k) => caches.delete(k)));
-      }
-      showToast('Offline cache cleared.');
-    });
-
-    document.querySelectorAll('.wallpaper-option').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.wallpaper-option').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        const none = btn.dataset.wallpaper === 'none';
-        document.getElementById('messages-container')?.classList.toggle('wallpaper-none', none);
-        localStorage.setItem('voxo-wallpaper', btn.dataset.wallpaper);
-      });
     });
   }
 };
