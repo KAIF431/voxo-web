@@ -11,6 +11,6 @@ export const firebaseConfig = {
 
 // Free Cloudinary (₹0, No Card) for Photos & Videos (up to 50MB)
 export const cloudinaryConfig = {
-  cloudName: "",
-  uploadPreset: ""
+  cloudName: "lvkle7cc",
+  uploadPreset: "voxo_unsigned"
 };
