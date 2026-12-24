@@ -296,6 +296,9 @@ const chatEngine = {
     document.querySelector('.chat-shell')?.classList.remove('no-chat-open');
     document.getElementById('chat-welcome')?.classList.add('hidden');
     document.getElementById('chat-active-view')?.classList.remove('hidden');
+    if (!history.state?.voxoChat) {
+      history.pushState({ voxoChat: true }, '');
+    }
 
     this.currentPeer = peer;
     this.updatePeerHeader(peer);
@@ -1041,6 +1044,13 @@ const chatEngine = {
       if (e.key === 'Escape' && this.currentChatId && !document.querySelector('dialog[open]')) {
         this.closeChat();
       }
+    });
+    window.addEventListener('popstate', () => {
+      const openModal = document.querySelector('dialog[open]');
+      if (openModal) { openModal.close(); return; }
+      const drawer = document.getElementById('drawer');
+      if (drawer && !drawer.classList.contains('hidden')) { this.toggleDrawer(false); return; }
+      if (this.currentChatId) { this.closeChat(); }
     });
     document.getElementById('close-drawer')?.addEventListener('click', () => this.toggleDrawer(false));
     document.getElementById('drawer-backdrop')?.addEventListener('click', () => this.toggleDrawer(false));

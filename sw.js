@@ -1,5 +1,5 @@
 // Voxo Service Worker — Offline Shell + Media Cache
-const CACHE_NAME = 'voxo-v4';
+const CACHE_NAME = 'voxo-v5';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -7,12 +7,12 @@ const SHELL_ASSETS = [
   './favicon.png',
   './icon-192.png',
   './icon-512.png',
-  './css/styles.css',
+  './css/styles.css?v=5',
   './js/firebase-config.js',
   './js/firebase.js',
   './js/auth.js',
   './js/chat.js',
-  './js/app.js'
+  './js/app.js?v=5'
 ];
 
 self.addEventListener('install', (event) => {
@@ -41,10 +41,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for app shell, fallback to cache
+  // Network-first (no-cache) for app shell, fallback to cache when offline
   if (url.origin === self.location.origin) {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-cache' })
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
