@@ -388,13 +388,15 @@ const chatEngine = {
     sorted.forEach((peer) => {
       const chatId = peer.chatId || getChatId(this.currentUser?.uid, peer.uid);
       const myUid = this.currentUser?.uid;
+      const isCurrentlyOpen = this.currentPeer?.uid === peer.uid && !document.hidden && document.hasFocus();
       const isIncomingUnread = Boolean(
+        !isCurrentlyOpen &&
         peer.lastMessage &&
         peer.lastMessageSender &&
         peer.lastMessageSender !== myUid &&
         !(Array.isArray(peer.lastMessageReadBy) && peer.lastMessageReadBy.includes(myUid))
       );
-      const unread = this.chatUnreadMap[chatId] || (isIncomingUnread ? 1 : 0);
+      const unread = isCurrentlyOpen ? 0 : (this.chatUnreadMap[chatId] || (isIncomingUnread ? 1 : 0));
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `sidebar-chat-item ${this.currentPeer?.uid === peer.uid ? 'active' : ''}`;
@@ -754,7 +756,9 @@ const chatEngine = {
         }).catch(() => {});
       }
     });
-    if (markedAny) {
+    const chatObj = this.peers.find((p) => (p.chatId || getChatId(myUid, p.uid)) === this.currentChatId);
+    const needParentSync = chatObj && !(Array.isArray(chatObj.lastMessageReadBy) && chatObj.lastMessageReadBy.includes(myUid));
+    if (markedAny || needParentSync) {
       updateDoc(doc(db, 'chats', this.currentChatId), {
         lastMessageReadBy: arrayUnion(myUid)
       }).catch(() => {});
