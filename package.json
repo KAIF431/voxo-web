@@ -1,0 +1,12 @@
+{
+  "name": "voxo-chat-app",
+  "version": "1.0.0",
+  "private": true,
+  "devDependencies": {
+    "@playwright/test": "^1.40.0",
+    "http-server": "^14.1.1"
+  },
+  "scripts": {
+    "test": "playwright test"
+  }
+}
