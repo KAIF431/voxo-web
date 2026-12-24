@@ -1048,9 +1048,6 @@ const chatEngine = {
       this.toggleDrawer(false);
       customAuth.signOut();
     });
-    document.getElementById('header-exit-btn')?.addEventListener('click', () => {
-      customAuth.signOut();
-    });
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
         this.unreadCount = 0;
