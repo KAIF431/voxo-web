@@ -36,16 +36,16 @@
             <input type="password" id="password" name="password" autocomplete="current-password" required minlength="6" maxlength="50" placeholder="Enter password">
             <span class="error" id="password-error" aria-live="polite"></span>
           </div>
-          <span class="error form-error" id="auth-error" aria-live="polite"></span>
-          <div class="form-group hidden" id="totp-group">
-            <label for="totp-code">Authy / 2FA Code (6 digits)</label>
-            <input type="text" id="totp-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="Enter 6-digit code">
+          <div class="form-group" id="totp-group">
+            <label for="totp-code">Authy / 2FA Code <small class="hint" style="display:inline;">(if enabled)</small></label>
+            <input type="text" id="totp-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code (optional if 2FA off)">
           </div>
+          <span class="error form-error" id="auth-error" aria-live="polite"></span>
           <button type="submit" class="btn btn-primary btn-block" id="auth-submit">Sign In</button>
         </form>
 
         <div class="auth-footer">
-          <small class="hint">Private 1-to-1 access only</small>
+          <button type="button" class="btn-text" id="show-register">New User? Create Account (Invite Code)</button>
         </div>
       </div>
     </section>
@@ -75,6 +75,10 @@
             <label for="reg-confirm">Confirm Password</label>
             <input type="password" id="reg-confirm" name="confirm" autocomplete="new-password" required placeholder="Confirm password">
             <span class="error" id="reg-confirm-error" aria-live="polite"></span>
+          </div>
+          <div class="form-group">
+            <label for="reg-invite">Invite Code</label>
+            <input type="text" id="reg-invite" name="invite" required placeholder="Enter invite code">
           </div>
           <span class="error form-error" id="reg-error" aria-live="polite"></span>
           <button type="submit" class="btn btn-primary btn-block" id="register-submit">Create Account</button>

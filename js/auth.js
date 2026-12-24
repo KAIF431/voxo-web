@@ -114,8 +114,71 @@ export const customAuth = {
     }
   },
 
-  signUp: async () => {
-    throw new Error('Registration is locked. Private 1-to-1 access only.');
+  signUp: async (rawUsername, password, inviteCode = '') => {
+    if (String(inviteCode || '').trim().toUpperCase() !== 'KAIF-VOXO') {
+      throw new Error('Invalid Invite Code.');
+    }
+    const username = normalizeUsername(rawUsername);
+    if (!USERNAME_RE.test(username)) {
+      throw new Error('Username must be 3-20 chars (letters, numbers, underscore).');
+    }
+    if (!password || password.length < 6) {
+      throw new Error('Password must be at least 6 characters.');
+    }
+
+    const unameLower = username.toLowerCase();
+    const unameRef = doc(db, 'usernames', unameLower);
+    try {
+      const existing = await getDoc(unameRef);
+      if (existing.exists()) {
+        throw new Error('Username already taken.');
+      }
+    } catch (e) {
+      if (e.message === 'Username already taken.') throw e;
+    }
+
+    const email = `${unameLower}@voxo.io`;
+    const now = Date.now();
+    sessionStorage.setItem(SESSION_META_KEY, JSON.stringify({
+      uid: 'pending',
+      issuedAt: now,
+      lastActive: now
+    }));
+
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      const user = cred.user;
+      sessionStorage.setItem(SESSION_META_KEY, JSON.stringify({
+        uid: user.uid,
+        issuedAt: now,
+        lastActive: now
+      }));
+
+      await updateProfile(user, { displayName: username });
+
+      await setDoc(unameRef, {
+        uid: user.uid,
+        username,
+        createdAt: serverTimestamp()
+      }).catch(() => {});
+
+      await setDoc(doc(db, 'users', user.uid), {
+        uid: user.uid,
+        username,
+        usernameLower: unameLower,
+        isOnline: true,
+        createdAt: serverTimestamp(),
+        lastSeen: serverTimestamp()
+      }).catch(() => {});
+
+      return user;
+    } catch (err) {
+      sessionStorage.removeItem(SESSION_META_KEY);
+      if (err.code === 'auth/email-already-in-use') {
+        throw new Error('Username already taken.');
+      }
+      throw err;
+    }
   },
 
   signOut: async () => {

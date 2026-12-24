@@ -866,10 +866,8 @@ const chatEngine = {
           document.getElementById('password').value,
           document.getElementById('totp-code')?.value || ''
         );
-        document.getElementById('totp-group')?.classList.add('hidden');
       } catch (err) {
         if (err.needsTotp) {
-          document.getElementById('totp-group')?.classList.remove('hidden');
           document.getElementById('totp-code')?.focus();
         }
         errEl.textContent = err.message;
@@ -894,7 +892,11 @@ const chatEngine = {
       btn.disabled = true;
       btn.textContent = 'Creating...';
       try {
-        await customAuth.signUp(document.getElementById('reg-username').value, pass);
+        await customAuth.signUp(
+          document.getElementById('reg-username').value,
+          pass,
+          document.getElementById('reg-invite')?.value || ''
+        );
       } catch (err) {
         errEl.textContent = err.message;
       } finally {
