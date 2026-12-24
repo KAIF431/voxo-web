@@ -285,6 +285,64 @@ html, body {
   padding: 8px;
 }
 
+.sidebar-search-bar {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sidebar-search-bar input {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-main);
+  color: var(--text-main);
+  font-size: 0.86rem;
+  outline: none;
+}
+
+.sidebar-search-bar input:focus { border-color: var(--accent); }
+
+.sidebar-filters {
+  display: flex;
+  gap: 6px;
+}
+
+.filter-pill {
+  padding: 4px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-main);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-pill.active {
+  background: rgba(20, 184, 166, 0.16);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.unread-badge {
+  background: var(--accent);
+  color: #062121;
+  font-size: 0.7rem;
+  font-weight: 700;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 .sidebar-chat-item {
   width: 100%;
   display: flex;

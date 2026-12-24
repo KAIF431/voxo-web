@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./css/styles.css?v=5">
+  <link rel="stylesheet" href="./css/styles.css?v=6">
   <title>Voxo — Private Chat</title>
 </head>
 <body>
@@ -108,6 +108,13 @@
                   <circle cx="12" cy="19" r="1"></circle>
                 </svg>
               </button>
+            </div>
+          </div>
+          <div class="sidebar-search-bar">
+            <input type="search" id="sidebar-search-input" placeholder="Search chats..." aria-label="Search chats" autocomplete="off">
+            <div class="sidebar-filters">
+              <button type="button" class="filter-pill active" data-filter="all">All</button>
+              <button type="button" class="filter-pill" data-filter="unread">Unread</button>
             </div>
           </div>
           <div class="sidebar-list" id="sidebar-chats-list"></div>
@@ -277,6 +284,7 @@
           <ul>
             <li><button type="button" class="drawer-item" data-screen="pinned">Pinned Messages</button></li>
             <li><button type="button" class="drawer-item" data-screen="search">Search Messages</button></li>
+            <li><button type="button" class="drawer-item" id="clear-chat-btn">Clear Current Chat</button></li>
             <li><button type="button" class="drawer-item" data-screen="settings">Settings</button></li>
             <li class="divider"></li>
             <li><button type="button" class="drawer-item danger" id="logout-btn">Sign Out</button></li>
@@ -456,6 +464,6 @@
     <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=5"></script>
+  <script type="module" src="./js/app.js?v=6"></script>
 </body>
 </html>

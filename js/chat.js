@@ -5,8 +5,10 @@ import {
   collection,
   doc,
   getDoc,
+  getDocs,
   setDoc,
   updateDoc,
+  deleteDoc,
   addDoc,
   query,
   where,
@@ -59,6 +61,11 @@ const chatEngine = {
   initialLoaded: false,
   knownMsgIds: new Set(),
   unreadCount: 0,
+  sidebarFilter: 'all',
+  sidebarSearch: '',
+  chatUnreadMap: {},
+  chatInitialLoaded: false,
+  knownLastMsgMap: {},
 
   init() {
     this.bindUIEvents();
@@ -145,11 +152,33 @@ const chatEngine = {
       const chatPeers = [];
       snap.forEach((d) => {
         const data = d.data();
+        const chatId = d.id;
         const peerUid = (data.participants || []).find((u) => u !== me.uid);
         if (!peerUid) return;
         const fallbackName = data.participantNames?.[peerUid] || 'Partner';
+        const lastSender = data.lastMessageSender || '';
+        const lastAt = data.lastMessageTime?.toDate ? data.lastMessageTime.toDate().getTime() : 0;
+
+        // All-chats real-time notification when a new message arrives in ANY chat
+        if (this.chatInitialLoaded && lastAt > 0) {
+          const prevAt = this.knownLastMsgMap[chatId] || 0;
+          if (lastAt > prevAt && lastSender && lastSender !== me.uid) {
+            if (this.currentChatId !== chatId) {
+              this.chatUnreadMap[chatId] = (this.chatUnreadMap[chatId] || 0) + 1;
+            }
+            if (this.currentChatId !== chatId || document.hidden || !document.hasFocus()) {
+              this.notifyIncoming({
+                senderName: fallbackName,
+                text: data.lastMessage || 'New message'
+              }, true);
+            }
+          }
+        }
+        if (lastAt > 0) this.knownLastMsgMap[chatId] = lastAt;
+
         chatPeers.push({
           uid: peerUid,
+          chatId,
           username: fallbackName,
           lastMessage: data.lastMessage || '',
           lastMessageTime: data.lastMessageTime || null
@@ -170,6 +199,7 @@ const chatEngine = {
         }
       });
 
+      this.chatInitialLoaded = true;
       this.peers = chatPeers.map((cp) => {
         const prev = this.peers.find((p) => p.uid === cp.uid);
         return prev ? { ...prev, ...cp } : cp;
@@ -241,12 +271,28 @@ const chatEngine = {
     const list = document.getElementById('sidebar-chats-list');
     if (!list) return;
     list.innerHTML = '';
-    const sorted = [...this.peers].sort((a, b) => {
-      const ta = a.lastMessageTime?.toDate ? a.lastMessageTime.toDate().getTime() : 0;
-      const tb = b.lastMessageTime?.toDate ? b.lastMessageTime.toDate().getTime() : 0;
-      return tb - ta;
-    });
+    const q = (this.sidebarSearch || '').trim().toLowerCase();
+    const sorted = [...this.peers]
+      .filter((p) => {
+        const nameMatch = !q || (p.username || '').toLowerCase().includes(q) || (p.lastMessage || '').toLowerCase().includes(q);
+        const unread = this.chatUnreadMap[p.chatId || getChatId(this.currentUser?.uid, p.uid)] || 0;
+        const filterMatch = this.sidebarFilter !== 'unread' || unread > 0;
+        return nameMatch && filterMatch;
+      })
+      .sort((a, b) => {
+        const ta = a.lastMessageTime?.toDate ? a.lastMessageTime.toDate().getTime() : 0;
+        const tb = b.lastMessageTime?.toDate ? b.lastMessageTime.toDate().getTime() : 0;
+        return tb - ta;
+      });
+
+    if (sorted.length === 0) {
+      list.innerHTML = '<p class="empty-state">No chats found</p>';
+      return;
+    }
+
     sorted.forEach((peer) => {
+      const chatId = peer.chatId || getChatId(this.currentUser?.uid, peer.uid);
+      const unread = this.chatUnreadMap[chatId] || 0;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `sidebar-chat-item ${this.currentPeer?.uid === peer.uid ? 'active' : ''}`;
@@ -261,7 +307,10 @@ const chatEngine = {
             <span class="sidebar-chat-name">${escapeHtml(peer.username || 'Partner')}</span>
             <span class="sidebar-chat-time">${escapeHtml(timeStr)}</span>
           </div>
-          <div class="sidebar-chat-preview">${escapeHtml(preview)}</div>
+          <div class="sidebar-chat-row">
+            <span class="sidebar-chat-preview">${escapeHtml(preview)}</span>
+            ${unread > 0 ? `<span class="unread-badge">${unread}</span>` : ''}
+          </div>
         </div>
       `;
       btn.onclick = () => this.openChatWith(peer);
@@ -306,6 +355,8 @@ const chatEngine = {
 
     const chatId = getChatId(me.uid, peer.uid);
     this.currentChatId = chatId;
+    delete this.chatUnreadMap[chatId];
+    this.renderSidebarPeers();
 
     const chatRef = doc(db, 'chats', chatId);
     const chatSnap = await getDoc(chatRef);
@@ -531,8 +582,8 @@ const chatEngine = {
     } catch {}
   },
 
-  async notifyIncoming(msg) {
-    const isAway = document.hidden || !document.hasFocus();
+  async notifyIncoming(msg, force = false) {
+    const isAway = force || document.hidden || !document.hasFocus();
     if (!isAway) return;
 
     this.unreadCount += 1;
@@ -656,6 +707,7 @@ const chatEngine = {
       await addDoc(collection(db, 'chats', chatId, 'messages'), payload);
       await setDoc(doc(db, 'chats', chatId), {
         lastMessage: text,
+        lastMessageSender: myUid,
         lastMessageTime: serverTimestamp()
       }, { merge: true });
       this.sendTyping(false);
@@ -1031,6 +1083,46 @@ const chatEngine = {
     // Reply cancel
     document.getElementById('cancel-reply-btn')?.addEventListener('click', () => this.clearReplyOrEdit());
 
+    // Sidebar search & filters
+    document.getElementById('sidebar-search-input')?.addEventListener('input', (e) => {
+      this.sidebarSearch = e.target.value;
+      this.renderSidebarPeers();
+    });
+    document.querySelectorAll('.filter-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        document.querySelectorAll('.filter-pill').forEach((p) => p.classList.remove('active'));
+        pill.classList.add('active');
+        this.sidebarFilter = pill.dataset.filter || 'all';
+        this.renderSidebarPeers();
+      });
+    });
+
+    // Clear current chat
+    document.getElementById('clear-chat-btn')?.addEventListener('click', async () => {
+      this.toggleDrawer(false);
+      if (!this.currentChatId) { showToast('Open a chat first.'); return; }
+      const snap = await getDocs(collection(db, 'chats', this.currentChatId, 'messages'));
+      await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
+      await setDoc(doc(db, 'chats', this.currentChatId), { lastMessage: '' }, { merge: true });
+      showToast('Chat cleared.');
+    });
+
+    // Mobile keyboard & viewport resize scroll polish
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', () => {
+        const appEl = document.getElementById('app');
+        if (appEl) appEl.style.height = `${window.visualViewport.height}px`;
+        const box = document.getElementById('messages-container');
+        if (box) box.scrollTop = box.scrollHeight;
+      });
+    }
+    msgInput?.addEventListener('focus', () => {
+      setTimeout(() => {
+        const box = document.getElementById('messages-container');
+        if (box) box.scrollTop = box.scrollHeight;
+      }, 250);
+    });
+
     // Drawer
     document.getElementById('menu-btn')?.addEventListener('click', () => this.toggleDrawer(true));
     document.getElementById('sidebar-menu-btn')?.addEventListener('click', () => this.toggleDrawer(true));
@@ -1093,6 +1185,46 @@ const chatEngine = {
       } else {
         showToast('Please allow notifications in browser site settings.');
       }
+    });
+
+    // Sidebar search & filters
+    document.getElementById('sidebar-search-input')?.addEventListener('input', (e) => {
+      this.sidebarSearch = e.target.value;
+      this.renderSidebarPeers();
+    });
+    document.querySelectorAll('.filter-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        document.querySelectorAll('.filter-pill').forEach((p) => p.classList.remove('active'));
+        pill.classList.add('active');
+        this.sidebarFilter = pill.dataset.filter || 'all';
+        this.renderSidebarPeers();
+      });
+    });
+
+    // Clear current chat
+    document.getElementById('clear-chat-btn')?.addEventListener('click', async () => {
+      this.toggleDrawer(false);
+      if (!this.currentChatId) { showToast('Open a chat first.'); return; }
+      const snap = await getDocs(collection(db, 'chats', this.currentChatId, 'messages'));
+      await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
+      await setDoc(doc(db, 'chats', this.currentChatId), { lastMessage: '' }, { merge: true });
+      showToast('Chat cleared.');
+    });
+
+    // Mobile keyboard & viewport resize scroll polish
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', () => {
+        const appEl = document.getElementById('app');
+        if (appEl) appEl.style.height = `${window.visualViewport.height}px`;
+        const box = document.getElementById('messages-container');
+        if (box) box.scrollTop = box.scrollHeight;
+      });
+    }
+    msgInput?.addEventListener('focus', () => {
+      setTimeout(() => {
+        const box = document.getElementById('messages-container');
+        if (box) box.scrollTop = box.scrollHeight;
+      }, 250);
     });
 
     // Drawer items
