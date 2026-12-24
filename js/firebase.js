@@ -2,6 +2,8 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {
   getAuth,
+  setPersistence,
+  browserSessionPersistence,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -26,6 +28,8 @@ import { firebaseConfig } from './firebase-config.js';
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+// TelecomHub-style per-tab session: new tab / incognito always requires fresh login
+setPersistence(auth, browserSessionPersistence).catch(() => {});
 const db = getFirestore(app);
 
 // Enable offline Firestore persistence quietly

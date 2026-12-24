@@ -51,51 +51,8 @@ export const customAuth = {
     }
   },
 
-  signUp: async (rawUsername, password) => {
-    const username = normalizeUsername(rawUsername);
-    if (!USERNAME_RE.test(username)) {
-      throw new Error('Username must be 3-20 chars (letters, numbers, underscore).');
-    }
-    if (!password || password.length < 6) {
-      throw new Error('Password must be at least 6 characters.');
-    }
-
-    const unameLower = username.toLowerCase();
-    const unameRef = doc(db, 'usernames', unameLower);
-    const existing = await getDoc(unameRef);
-    if (existing.exists()) {
-      throw new Error('Username already taken.');
-    }
-
-    const email = `${unameLower}@voxo.io`;
-    try {
-      const cred = await createUserWithEmailAndPassword(auth, email, password);
-      const user = cred.user;
-
-      await updateProfile(user, { displayName: username });
-
-      await setDoc(unameRef, {
-        uid: user.uid,
-        username,
-        createdAt: serverTimestamp()
-      });
-
-      await setDoc(doc(db, 'users', user.uid), {
-        uid: user.uid,
-        username,
-        usernameLower: unameLower,
-        isOnline: true,
-        createdAt: serverTimestamp(),
-        lastSeen: serverTimestamp()
-      });
-
-      return user;
-    } catch (err) {
-      if (err.code === 'auth/email-already-in-use') {
-        throw new Error('Username already taken.');
-      }
-      throw err;
-    }
+  signUp: async () => {
+    throw new Error('Registration is locked. Private 1-to-1 access only.');
   },
 
   signOut: async () => {
