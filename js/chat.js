@@ -60,6 +60,7 @@ const chatEngine = {
   unsubMessages: null,
   typingTimer: null,
   initialLoaded: false,
+  firstRenderForChat: false,
   knownMsgIds: new Set(),
   unreadCount: 0,
   sidebarFilter: 'all',
@@ -496,6 +497,7 @@ const chatEngine = {
 
     if (this.unsubMessages) this.unsubMessages();
     this.initialLoaded = false;
+    this.firstRenderForChat = true;
     this.knownMsgIds = new Set();
     const msgsQuery = query(
       collection(db, 'chats', chatId, 'messages'),
@@ -557,7 +559,8 @@ const chatEngine = {
       return;
     }
 
-    const wasNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 120;
+    const wasNearBottom = this.firstRenderForChat || (container.scrollHeight - container.scrollTop - container.clientHeight < 140);
+    this.firstRenderForChat = false;
     const myUid = this.currentUser?.uid;
     listEl.innerHTML = '';
 
@@ -892,6 +895,8 @@ const chatEngine = {
 
     try {
       await addDoc(collection(db, 'chats', chatId, 'messages'), payload);
+      const box = document.getElementById('messages-container');
+      if (box) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
       await setDoc(doc(db, 'chats', chatId), {
         lastMessage: text,
         lastMessageSender: myUid,
