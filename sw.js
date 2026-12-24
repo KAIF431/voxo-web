@@ -1,5 +1,5 @@
 // Voxo Service Worker — Offline Shell + Media Cache
-const CACHE_NAME = 'voxo-v3';
+const CACHE_NAME = 'voxo-v4';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -10,7 +10,6 @@ const SHELL_ASSETS = [
   './css/styles.css',
   './js/firebase-config.js',
   './js/firebase.js',
-  './js/totp.js',
   './js/auth.js',
   './js/chat.js',
   './js/app.js'

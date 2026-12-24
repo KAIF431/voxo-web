@@ -17,7 +17,6 @@ import {
 } from './firebase.js';
 import { cloudinaryConfig } from './firebase-config.js';
 import { customAuth, getChatId } from './auth.js';
-import { generateTotpSecret, verifyTotp, getOtpAuthUri } from './totp.js';
 
 const MAX_MEDIA_BYTES = 50 * 1024 * 1024; // Strict 50MB limit
 
@@ -53,6 +52,7 @@ const chatEngine = {
   editingMsgId: null,
   activeContextMsgId: null,
   unsubUsers: null,
+  unsubSelf: null,
   unsubChat: null,
   unsubMessages: null,
   typingTimer: null,
@@ -84,6 +84,22 @@ const chatEngine = {
     if (myAvatarEl) myAvatarEl.textContent = myName.charAt(0).toUpperCase();
 
     this.listenPeers();
+    this.listenSelfSecurity();
+  },
+
+  listenSelfSecurity() {
+    if (this.unsubSelf) this.unsubSelf();
+    const me = this.currentUser;
+    if (!me) return;
+    this.unsubSelf = onSnapshot(doc(db, 'users', me.uid), (snap) => {
+      if (!snap.exists()) return;
+      const notBefore = Number(snap.data().notBefore || 0);
+      const issuedAt = customAuth.getSessionIssuedAt();
+      if (notBefore > 0 && issuedAt > 0 && issuedAt < notBefore) {
+        showToast('Session revoked from another device.');
+        customAuth.signOut();
+      }
+    });
   },
 
   onUserSignedOut() {
@@ -97,6 +113,7 @@ const chatEngine = {
 
   cleanupListeners() {
     if (this.unsubUsers) { this.unsubUsers(); this.unsubUsers = null; }
+    if (this.unsubSelf) { this.unsubSelf(); this.unsubSelf = null; }
     if (this.unsubChat) { this.unsubChat(); this.unsubChat = null; }
     if (this.unsubMessages) { this.unsubMessages(); this.unsubMessages = null; }
     if (this.peerUnsubs) {
@@ -920,13 +937,9 @@ const chatEngine = {
       try {
         await customAuth.signIn(
           document.getElementById('username').value,
-          document.getElementById('password').value,
-          document.getElementById('totp-code')?.value || ''
+          document.getElementById('password').value
         );
       } catch (err) {
-        if (err.needsTotp) {
-          document.getElementById('totp-code')?.focus();
-        }
         errEl.textContent = err.message;
       } finally {
         btn.disabled = false;
@@ -1147,52 +1160,27 @@ const chatEngine = {
     // Settings actions
     document.getElementById('export-chat')?.addEventListener('click', () => this.exportChat());
 
-    // Authy 2FA Setup in Settings
-    let pendingSecret = '';
-    const totpToggleBtn = document.getElementById('totp-toggle-btn');
-    const totpSetupBox = document.getElementById('totp-setup-box');
-    const totpStatusText = document.getElementById('totp-status-text');
-    const refreshTotpUI = async () => {
-      if (!this.currentUser) return;
-      const snap = await getDoc(doc(db, 'users', this.currentUser.uid));
-      const enabled = Boolean(snap.data()?.totpEnabled);
-      if (totpStatusText) totpStatusText.textContent = enabled ? 'Authy 2FA is ACTIVE.' : '2FA is currently off.';
-      if (totpToggleBtn) totpToggleBtn.textContent = enabled ? 'Disable Authy 2FA' : 'Enable Authy 2FA';
-    };
-    document.querySelector('[data-screen="settings"]')?.addEventListener('click', refreshTotpUI);
-
-    totpToggleBtn?.addEventListener('click', async () => {
-      if (!this.currentUser) return;
-      const snap = await getDoc(doc(db, 'users', this.currentUser.uid));
-      if (snap.data()?.totpEnabled) {
-        await updateDoc(doc(db, 'users', this.currentUser.uid), { totpEnabled: false, totpSecret: '' });
-        totpSetupBox?.classList.add('hidden');
-        showToast('Authy 2FA disabled.');
-        refreshTotpUI();
-        return;
+    // Force Logout All Devices
+    document.getElementById('force-logout-all-btn')?.addEventListener('click', async () => {
+      try {
+        await customAuth.forceLogoutAllDevices();
+      } catch (err) {
+        showToast(err.message);
       }
-      pendingSecret = generateTotpSecret();
-      const uri = getOtpAuthUri(this.currentUser.displayName || 'User', pendingSecret);
-      document.getElementById('totp-qr').src = `https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(uri)}`;
-      document.getElementById('totp-secret-display').textContent = pendingSecret;
-      totpSetupBox?.classList.remove('hidden');
     });
 
-    document.getElementById('totp-confirm-btn')?.addEventListener('click', async () => {
-      const code = document.getElementById('totp-verify-input')?.value || '';
-      const ok = await verifyTotp(pendingSecret, code);
-      if (!ok) {
-        showToast('Invalid 6-digit code. Try again.');
-        return;
+    // Change Password
+    document.getElementById('change-pass-btn')?.addEventListener('click', async () => {
+      const curr = document.getElementById('curr-pass-input')?.value || '';
+      const next = document.getElementById('new-pass-input')?.value || '';
+      try {
+        await customAuth.changePassword(curr, next);
+        document.getElementById('curr-pass-input').value = '';
+        document.getElementById('new-pass-input').value = '';
+        showToast('Password updated!');
+      } catch (err) {
+        showToast(err.message);
       }
-      await updateDoc(doc(db, 'users', this.currentUser.uid), {
-        totpEnabled: true,
-        totpSecret: pendingSecret
-      });
-      pendingSecret = '';
-      totpSetupBox?.classList.add('hidden');
-      showToast('Authy 2FA enabled!');
-      refreshTotpUI();
     });
     document.getElementById('clear-cache')?.addEventListener('click', async () => {
       if ('caches' in window) {

@@ -70,6 +70,10 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   setInterval(() => {
+    if (auth.currentUser && !customAuth.validateSessionTimeout()) {
+      customAuth.signOut();
+      return;
+    }
     if (!document.hidden && navigator.onLine) {
       customAuth.updateOnlineStatus(true);
     }
