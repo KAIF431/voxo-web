@@ -112,6 +112,7 @@ const chatEngine = {
       });
       this.peers = others;
       this.renderDrawerPeers();
+      this.renderSidebarPeers();
 
       if (others.length > 0) {
         const active = this.currentPeer
@@ -145,6 +146,34 @@ const chatEngine = {
         this.toggleDrawer(false);
       };
       container.appendChild(btn);
+    });
+  },
+
+  renderSidebarPeers() {
+    const list = document.getElementById('sidebar-chats-list');
+    if (!list) return;
+    list.innerHTML = '';
+    const lastMsg = this.messages.length > 0 ? this.messages[this.messages.length - 1] : null;
+    this.peers.forEach((peer) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `sidebar-chat-item ${this.currentPeer?.uid === peer.uid ? 'active' : ''}`;
+      const preview = lastMsg
+        ? (lastMsg.deleted ? 'Message deleted' : (lastMsg.text || (lastMsg.mediaType === 'video' ? 'Video' : 'Photo')))
+        : (peer.isOnline ? 'Online' : 'Offline');
+      const timeStr = lastMsg?.timestamp ? this.formatTime(lastMsg.timestamp) : '';
+      btn.innerHTML = `
+        <div class="avatar-sm">${escapeHtml((peer.username || 'V').charAt(0).toUpperCase())}</div>
+        <div class="sidebar-chat-meta">
+          <div class="sidebar-chat-row">
+            <span class="sidebar-chat-name">${escapeHtml(peer.username || 'Partner')}</span>
+            <span class="sidebar-chat-time">${escapeHtml(timeStr)}</span>
+          </div>
+          <div class="sidebar-chat-preview">${escapeHtml(preview)}</div>
+        </div>
+      `;
+      btn.onclick = () => this.openChatWith(peer);
+      list.appendChild(btn);
     });
   },
 
@@ -231,6 +260,7 @@ const chatEngine = {
 
       this.messages = list;
       this.renderMessages();
+      this.renderSidebarPeers();
       this.updatePinnedBanner();
       this.markMessagesAsRead();
     });
@@ -250,11 +280,25 @@ const chatEngine = {
     const myUid = this.currentUser?.uid;
     listEl.innerHTML = '';
 
+    let lastDateLabel = '';
+    let prevSenderId = '';
+
     this.messages.forEach((msg) => {
+      const dateLabel = this.formatDateLabel(msg.timestamp);
+      if (dateLabel && dateLabel !== lastDateLabel) {
+        lastDateLabel = dateLabel;
+        const divider = document.createElement('div');
+        divider.className = 'date-divider';
+        divider.textContent = dateLabel;
+        listEl.appendChild(divider);
+        prevSenderId = '';
+      }
+
       const isSent = msg.senderId === myUid;
       const row = document.createElement('div');
-      row.className = `msg-row ${isSent ? 'sent' : 'received'}`;
+      row.className = `msg-row ${isSent ? 'sent' : 'received'} ${msg.senderId !== prevSenderId ? 'new-group' : ''}`;
       row.dataset.id = msg.id;
+      prevSenderId = msg.senderId;
 
       const bubble = document.createElement('div');
       bubble.className = `msg-bubble ${msg.deleted ? 'deleted' : ''}`;
@@ -287,11 +331,14 @@ const chatEngine = {
         bubble.appendChild(mediaWrap);
       }
 
-      if (msg.text) {
+      const inlineRow = document.createElement('div');
+      inlineRow.className = 'msg-inline-row';
+
+      if (msg.text || msg.deleted) {
         const textDiv = document.createElement('div');
         textDiv.className = 'msg-text';
         textDiv.textContent = msg.deleted ? 'This message was deleted' : msg.text;
-        bubble.appendChild(textDiv);
+        inlineRow.appendChild(textDiv);
       }
 
       const meta = document.createElement('div');
@@ -330,7 +377,8 @@ const chatEngine = {
         meta.appendChild(menuTrigger);
       }
 
-      bubble.appendChild(meta);
+      inlineRow.appendChild(meta);
+      bubble.appendChild(inlineRow);
       bubble.addEventListener('contextmenu', (e) => {
         if (msg.deleted) return;
         e.preventDefault();
@@ -403,16 +451,27 @@ const chatEngine = {
       renotify: true
     };
     try {
-      if ('serviceWorker' in navigator) {
-        const reg = await navigator.serviceWorker.ready;
-        if (reg?.showNotification) {
-          await reg.showNotification(title, opts);
-          return;
-        }
-      }
       const n = new Notification(title, opts);
       n.onclick = () => { window.focus(); n.close(); };
-    } catch {}
+    } catch {
+      try {
+        if ('serviceWorker' in navigator) {
+          const reg = await navigator.serviceWorker.ready;
+          if (reg?.showNotification) await reg.showNotification(title, opts);
+        }
+      } catch {}
+    }
+  },
+
+  formatDateLabel(ts) {
+    if (!ts) return '';
+    const d = ts.toDate ? ts.toDate() : new Date(ts);
+    const today = new Date();
+    const yest = new Date();
+    yest.setDate(today.getDate() - 1);
+    if (d.toDateString() === today.toDateString()) return 'Today';
+    if (d.toDateString() === yest.toDateString()) return 'Yesterday';
+    return d.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
   },
 
   updateNotifButton() {
@@ -907,6 +966,9 @@ const chatEngine = {
       }
       if (Notification.permission === 'granted') {
         this.playNotifSound();
+        try {
+          new Notification('Voxo', { body: 'Notifications are active!', icon: './icon-192.png' });
+        } catch {}
         showToast('Notifications are ON!');
         return;
       }

@@ -88,6 +88,16 @@
 
     <!-- Main Chat Screen -->
     <section id="chat-screen" class="screen hidden" role="region" aria-label="Chat">
+      <div class="chat-shell">
+        <!-- Desktop Left Sidebar (WhatsApp-style) -->
+        <aside class="chat-sidebar" id="chat-sidebar" aria-label="Chats">
+          <div class="sidebar-top">
+            <span class="sidebar-title">Chats</span>
+          </div>
+          <div class="sidebar-list" id="sidebar-chats-list"></div>
+        </aside>
+
+        <div class="chat-main-pane">
       <!-- Header -->
       <header class="chat-header" role="banner">
         <button type="button" class="btn-icon" id="menu-btn" aria-label="Menu" aria-expanded="false">
@@ -215,6 +225,8 @@
           </svg>
         </button>
       </footer>
+        </div>
+      </div>
     </section>
 
     <!-- Side Menu / Drawer -->
