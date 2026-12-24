@@ -87,7 +87,7 @@ export const customAuth = {
 
     const email = `${unameLower}@voxo.io`;
     const now = Date.now();
-    sessionStorage.setItem(SESSION_META_KEY, JSON.stringify({
+    localStorage.setItem(SESSION_META_KEY, JSON.stringify({
       uid: 'pending',
       issuedAt: now,
       lastActive: now,
@@ -99,7 +99,7 @@ export const customAuth = {
       const user = cred.user;
       clearFails(unameLower);
 
-      sessionStorage.setItem(SESSION_META_KEY, JSON.stringify({
+      localStorage.setItem(SESSION_META_KEY, JSON.stringify({
         uid: user.uid,
         issuedAt: now,
         lastActive: now,
@@ -116,7 +116,7 @@ export const customAuth = {
 
       return user;
     } catch (err) {
-      sessionStorage.removeItem(SESSION_META_KEY);
+      localStorage.removeItem(SESSION_META_KEY);
       if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password') {
         const st = recordFail(unameLower);
         const rem = Math.max(0, MAX_FAILS - st.fails);
@@ -153,7 +153,7 @@ export const customAuth = {
 
     const email = `${unameLower}@voxo.io`;
     const now = Date.now();
-    sessionStorage.setItem(SESSION_META_KEY, JSON.stringify({
+    localStorage.setItem(SESSION_META_KEY, JSON.stringify({
       uid: 'pending',
       issuedAt: now,
       lastActive: now,
@@ -163,7 +163,7 @@ export const customAuth = {
     try {
       const cred = await createUserWithEmailAndPassword(auth, email, password);
       const user = cred.user;
-      sessionStorage.setItem(SESSION_META_KEY, JSON.stringify({
+      localStorage.setItem(SESSION_META_KEY, JSON.stringify({
         uid: user.uid,
         issuedAt: now,
         lastActive: now,
@@ -190,7 +190,7 @@ export const customAuth = {
 
       return user;
     } catch (err) {
-      sessionStorage.removeItem(SESSION_META_KEY);
+      localStorage.removeItem(SESSION_META_KEY);
       if (err.code === 'auth/email-already-in-use') {
         throw new Error('Username already taken.');
       }
@@ -200,20 +200,20 @@ export const customAuth = {
 
   validateSessionTimeout: () => {
     try {
-      const raw = sessionStorage.getItem(SESSION_META_KEY);
+      const raw = localStorage.getItem(SESSION_META_KEY);
       if (!raw) return false;
       const meta = JSON.parse(raw);
       const now = Date.now();
       if (meta.ua && meta.ua !== getUaFingerprint()) {
-        sessionStorage.removeItem(SESSION_META_KEY);
+        localStorage.removeItem(SESSION_META_KEY);
         return false;
       }
       if (now - meta.issuedAt > ABS_TTL_MS || now - meta.lastActive > IDLE_TTL_MS) {
-        sessionStorage.removeItem(SESSION_META_KEY);
+        localStorage.removeItem(SESSION_META_KEY);
         return false;
       }
       meta.lastActive = now;
-      sessionStorage.setItem(SESSION_META_KEY, JSON.stringify(meta));
+      localStorage.setItem(SESSION_META_KEY, JSON.stringify(meta));
       return true;
     } catch {
       return false;
@@ -222,7 +222,7 @@ export const customAuth = {
 
   getSessionIssuedAt: () => {
     try {
-      const raw = sessionStorage.getItem(SESSION_META_KEY);
+      const raw = localStorage.getItem(SESSION_META_KEY);
       return raw ? Number(JSON.parse(raw).issuedAt || 0) : 0;
     } catch {
       return 0;
@@ -237,7 +237,7 @@ export const customAuth = {
       isOnline: false,
       lastSeen: serverTimestamp()
     });
-    sessionStorage.removeItem(SESSION_META_KEY);
+    localStorage.removeItem(SESSION_META_KEY);
     await fbSignOut(auth);
   },
 
@@ -253,7 +253,7 @@ export const customAuth = {
   },
 
   signOut: async () => {
-    sessionStorage.removeItem(SESSION_META_KEY);
+    localStorage.removeItem(SESSION_META_KEY);
     const user = auth.currentUser;
     if (user) {
       await updateDoc(doc(db, 'users', user.uid), {

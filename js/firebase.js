@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import {
   getAuth,
   setPersistence,
-  browserSessionPersistence,
+  browserLocalPersistence,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -35,8 +35,8 @@ import { firebaseConfig } from './firebase-config.js';
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-// TelecomHub-style per-tab session: new tab / incognito always requires fresh login
-setPersistence(auth, browserSessionPersistence).catch(() => {});
+// Keep session across mobile PWA swipe-close (Incognito & other devices remain isolated)
+setPersistence(auth, browserLocalPersistence).catch(() => {});
 const db = getFirestore(app);
 
 // Enable offline Firestore persistence quietly
