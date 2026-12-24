@@ -1,10 +1,10 @@
 // Voxo Service Worker — Offline Shell + Media Cache
-const CACHE_NAME = 'voxo-v1';
+const CACHE_NAME = 'voxo-v2';
 const SHELL_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './icon.svg',
+  './favicon.png',
   './icon-192.png',
   './icon-512.png',
   './css/styles.css',
