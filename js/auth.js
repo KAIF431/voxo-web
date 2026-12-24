@@ -13,7 +13,12 @@ import {
   serverTimestamp
 } from './firebase.js';
 
+import { verifyTotp } from './totp.js';
+
 const USERNAME_RE = /^[a-zA-Z0-9_]{3,20}$/;
+const SESSION_META_KEY = 'voxo_session_meta';
+const IDLE_TTL_MS = 4 * 60 * 60 * 1000; // 4 hours (same as TelecomHub)
+const ABS_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours (same as TelecomHub)
 
 export function normalizeUsername(raw) {
   return String(raw || '').trim();
@@ -26,7 +31,7 @@ export function getChatId(uid1, uid2) {
 export const customAuth = {
   getCurrentUser: () => auth.currentUser,
 
-  signIn: async (rawUsername, password) => {
+  signIn: async (rawUsername, password, totpCode = '') => {
     const username = normalizeUsername(rawUsername);
     if (!USERNAME_RE.test(username)) {
       throw new Error('Username must be 3-20 chars (letters, numbers, underscore).');
@@ -35,6 +40,32 @@ export const customAuth = {
     try {
       const cred = await signInWithEmailAndPassword(auth, email, password);
       const user = cred.user;
+      const userSnap = await getDoc(doc(db, 'users', user.uid));
+      const userData = userSnap.exists() ? userSnap.data() : {};
+
+      if (userData.totpEnabled && userData.totpSecret) {
+        if (!totpCode) {
+          await fbSignOut(auth);
+          const err = new Error('Enter your 6-digit Authy 2FA code.');
+          err.needsTotp = true;
+          throw err;
+        }
+        const ok = await verifyTotp(userData.totpSecret, totpCode);
+        if (!ok) {
+          await fbSignOut(auth);
+          const err = new Error('Invalid 2FA code. Try again.');
+          err.needsTotp = true;
+          throw err;
+        }
+      }
+
+      const now = Date.now();
+      sessionStorage.setItem(SESSION_META_KEY, JSON.stringify({
+        uid: user.uid,
+        issuedAt: now,
+        lastActive: now
+      }));
+
       await setDoc(doc(db, 'users', user.uid), {
         uid: user.uid,
         username: user.displayName || username,
@@ -51,11 +82,30 @@ export const customAuth = {
     }
   },
 
+  validateSessionTimeout: () => {
+    try {
+      const raw = sessionStorage.getItem(SESSION_META_KEY);
+      if (!raw) return false;
+      const meta = JSON.parse(raw);
+      const now = Date.now();
+      if (now - meta.issuedAt > ABS_TTL_MS || now - meta.lastActive > IDLE_TTL_MS) {
+        sessionStorage.removeItem(SESSION_META_KEY);
+        return false;
+      }
+      meta.lastActive = now;
+      sessionStorage.setItem(SESSION_META_KEY, JSON.stringify(meta));
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
   signUp: async () => {
     throw new Error('Registration is locked. Private 1-to-1 access only.');
   },
 
   signOut: async () => {
+    sessionStorage.removeItem(SESSION_META_KEY);
     const user = auth.currentUser;
     if (user) {
       await updateDoc(doc(db, 'users', user.uid), {

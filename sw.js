@@ -10,6 +10,7 @@ const SHELL_ASSETS = [
   './css/styles.css',
   './js/firebase-config.js',
   './js/firebase.js',
+  './js/totp.js',
   './js/auth.js',
   './js/chat.js',
   './js/app.js'

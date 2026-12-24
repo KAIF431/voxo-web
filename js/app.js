@@ -37,10 +37,17 @@ document.addEventListener('DOMContentLoaded', () => {
   // Init chat UI
   chatEngine.init();
 
-  // Auth state listener
+  // Auth state listener (with TelecomHub-style 4h idle / 12h max session check)
   onAuthStateChanged(auth, (user) => {
-    if (user) chatEngine.onUserSignedIn(user);
-    else chatEngine.onUserSignedOut();
+    if (user) {
+      if (!customAuth.validateSessionTimeout()) {
+        customAuth.signOut();
+        return;
+      }
+      chatEngine.onUserSignedIn(user);
+    } else {
+      chatEngine.onUserSignedOut();
+    }
   });
 
   // Online / Offline banners
