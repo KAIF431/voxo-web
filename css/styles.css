@@ -1285,19 +1285,15 @@ dialog.modal.modal-full {
   100% { box-shadow: 0 0 0 0 rgba(45, 212, 191, 0); }
 }
 
-/* Office Privacy Shield (Screen-Guard Blur + Dimmer) */
+/* Office Privacy Shield (Screen-Guard Blur — clean in both Light & Dark) */
 #chat-screen.privacy-on .msg-bubble,
 #chat-screen.privacy-on .sidebar-chat-preview,
 #chat-screen.privacy-on .sidebar-chat-name,
 #chat-screen.privacy-on .peer-name,
 #chat-screen.privacy-on .pinned-banner-text {
-  filter: blur(7px);
-  opacity: 0.55;
+  filter: blur(8px);
+  opacity: 0.45;
   transition: filter 0.16s ease, opacity 0.16s ease;
-}
-
-#chat-screen.privacy-on .messages-container {
-  filter: brightness(0.75);
 }
 
 #chat-screen.privacy-on .msg-bubble:hover,
