@@ -520,10 +520,21 @@ const chatEngine = {
       this.messages = list;
       if (list.length > 0 && this.currentPeer) {
         const last = list[list.length - 1];
-        if (last.senderId === this.currentUser?.uid && Array.isArray(last.readBy) && last.readBy.includes(this.currentPeer.uid)) {
+        const idx = this.peers.findIndex((p) => p.uid === this.currentPeer.uid);
+        if (last.senderId && this.currentPeer.lastMessageSender !== last.senderId) {
+          this.currentPeer.lastMessageSender = last.senderId;
+          this.currentPeer.lastMessageReadBy = Array.isArray(last.readBy) ? last.readBy : [];
+          if (idx >= 0) {
+            this.peers[idx].lastMessageSender = last.senderId;
+            this.peers[idx].lastMessageReadBy = this.currentPeer.lastMessageReadBy;
+          }
+          updateDoc(doc(db, 'chats', chatId), {
+            lastMessageSender: last.senderId,
+            lastMessageReadBy: this.currentPeer.lastMessageReadBy
+          }).catch(() => {});
+        } else if (last.senderId === this.currentUser?.uid && Array.isArray(last.readBy) && last.readBy.includes(this.currentPeer.uid)) {
           if (!Array.isArray(this.currentPeer.lastMessageReadBy) || !this.currentPeer.lastMessageReadBy.includes(this.currentPeer.uid)) {
             this.currentPeer.lastMessageReadBy = [...(this.currentPeer.lastMessageReadBy || []), this.currentPeer.uid];
-            const idx = this.peers.findIndex((p) => p.uid === this.currentPeer.uid);
             if (idx >= 0) this.peers[idx].lastMessageReadBy = this.currentPeer.lastMessageReadBy;
             updateDoc(doc(db, 'chats', chatId), { lastMessageReadBy: arrayUnion(this.currentPeer.uid) }).catch(() => {});
           }

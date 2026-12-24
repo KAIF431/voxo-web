@@ -92,11 +92,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }, 20000);
 
-  // PWA Service Worker registration
+  // PWA Service Worker registration (always check for latest version on load)
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch((err) => {
-      console.warn('[SW] Registration skipped:', err);
-    });
+    navigator.serviceWorker.register('./sw.js')
+      .then((reg) => reg.update().catch(() => {}))
+      .catch((err) => {
+        console.warn('[SW] Registration skipped:', err);
+      });
   }
 
   // PWA Install Prompt
