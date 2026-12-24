@@ -50,6 +50,16 @@ html, body {
 
 .hidden { display: none !important; }
 
+.boot-splash {
+  position: fixed;
+  inset: 0;
+  background: var(--bg-main);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+}
+
 #app {
   height: 100dvh;
   width: 100%;

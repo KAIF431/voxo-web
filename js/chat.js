@@ -74,6 +74,7 @@ const chatEngine = {
   },
 
   showScreen(screenId) {
+    document.getElementById('boot-splash')?.classList.add('hidden');
     ['auth-screen', 'register-screen', 'chat-screen'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.classList.toggle('hidden', id !== screenId);
@@ -437,7 +438,8 @@ const chatEngine = {
     if (avatarEl) avatarEl.textContent = (peer.username || 'V').charAt(0).toUpperCase();
     if (statusEl) {
       const lastMs = peer.lastSeen?.toDate ? peer.lastSeen.toDate().getTime() : 0;
-      const isOnline = Boolean(peer.isOnline) || (lastMs > 0 && Date.now() - lastMs < 45000);
+      const isFresh = lastMs === 0 || (Date.now() - lastMs < 40000);
+      const isOnline = Boolean(peer.isOnline) && isFresh;
       if (isOnline) {
         statusEl.textContent = 'Online';
       } else if (lastMs > 0) {

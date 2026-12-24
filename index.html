@@ -14,13 +14,18 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css?v=12">
+  <link rel="stylesheet" href="./css/styles.css?v=13">
   <title>Voxo — Private Chat</title>
 </head>
 <body>
   <div id="app">
+    <!-- Boot Splash (prevents login flash on refresh) -->
+    <div id="boot-splash" class="boot-splash">
+      <img src="./icon-192.png" alt="Voxo" width="56" height="56" style="border-radius:16px;">
+    </div>
+
     <!-- Auth Screen (Sign In) -->
-    <section id="auth-screen" class="screen" role="region" aria-label="Sign in">
+    <section id="auth-screen" class="screen hidden" role="region" aria-label="Sign in">
       <div class="auth-container">
         <header class="auth-header">
           <img class="logo" src="./icon-192.png" alt="Voxo logo" width="64" height="64" style="border-radius:16px;">
@@ -453,6 +458,6 @@
     <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=12"></script>
+  <script type="module" src="./js/app.js?v=13"></script>
 </body>
 </html>

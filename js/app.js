@@ -66,6 +66,10 @@ document.addEventListener('DOMContentLoaded', () => {
     customAuth.updateOnlineStatus(!document.hidden && navigator.onLine);
   });
 
+  window.addEventListener('pagehide', () => {
+    customAuth.updateOnlineStatus(false);
+  });
+
   window.addEventListener('beforeunload', () => {
     customAuth.updateOnlineStatus(false);
   });
