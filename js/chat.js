@@ -75,6 +75,7 @@ const chatEngine = {
   onUserSignedIn(user) {
     this.currentUser = user;
     this.showScreen('chat-screen');
+    this.closeChat();
     customAuth.updateOnlineStatus(true);
 
     const myName = user.displayName || 'User';
@@ -176,19 +177,26 @@ const chatEngine = {
       this.renderDrawerPeers();
       this.renderSidebarPeers();
 
-      if (this.peers.length > 0) {
-        const active = this.currentPeer
-          ? this.peers.find((p) => p.uid === this.currentPeer.uid) || this.peers[0]
-          : this.peers[0];
-        if (!this.currentPeer || this.currentPeer.uid !== active.uid) {
-          this.openChatWith(active);
+      if (this.currentPeer) {
+        const updated = this.peers.find((p) => p.uid === this.currentPeer.uid);
+        if (updated) {
+          this.currentPeer = updated;
+          this.updatePeerHeader(updated);
         }
-      } else {
-        document.getElementById('peer-name').textContent = 'No active chats';
-        document.getElementById('peer-status').textContent = 'Click + to start a 1-to-1 chat';
-        document.getElementById('peer-status').classList.remove('online');
       }
     });
+  },
+
+  closeChat() {
+    if (this.unsubChat) { this.unsubChat(); this.unsubChat = null; }
+    if (this.unsubMessages) { this.unsubMessages(); this.unsubMessages = null; }
+    this.currentPeer = null;
+    this.currentChatId = null;
+    this.messages = [];
+    this.renderSidebarPeers();
+    document.querySelector('.chat-shell')?.classList.add('no-chat-open');
+    document.getElementById('chat-welcome')?.classList.remove('hidden');
+    document.getElementById('chat-active-view')?.classList.add('hidden');
   },
 
   async startChatByUsername(rawUsername) {
@@ -284,6 +292,10 @@ const chatEngine = {
   async openChatWith(peer) {
     const me = this.currentUser;
     if (!me || !peer) return;
+
+    document.querySelector('.chat-shell')?.classList.remove('no-chat-open');
+    document.getElementById('chat-welcome')?.classList.add('hidden');
+    document.getElementById('chat-active-view')?.classList.remove('hidden');
 
     this.currentPeer = peer;
     this.updatePeerHeader(peer);
@@ -1018,6 +1030,18 @@ const chatEngine = {
 
     // Drawer
     document.getElementById('menu-btn')?.addEventListener('click', () => this.toggleDrawer(true));
+    document.getElementById('sidebar-menu-btn')?.addEventListener('click', () => this.toggleDrawer(true));
+    document.getElementById('close-chat-btn')?.addEventListener('click', () => this.closeChat());
+    document.getElementById('welcome-new-chat-btn')?.addEventListener('click', () => {
+      document.getElementById('new-chat-error').textContent = '';
+      document.getElementById('new-chat-modal').showModal();
+      document.getElementById('partner-username-input').focus();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.currentChatId && !document.querySelector('dialog[open]')) {
+        this.closeChat();
+      }
+    });
     document.getElementById('close-drawer')?.addEventListener('click', () => this.toggleDrawer(false));
     document.getElementById('drawer-backdrop')?.addEventListener('click', () => this.toggleDrawer(false));
     document.getElementById('logout-btn')?.addEventListener('click', () => {

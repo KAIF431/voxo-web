@@ -93,20 +93,43 @@
         <aside class="chat-sidebar" id="chat-sidebar" aria-label="Chats">
           <div class="sidebar-top">
             <span class="sidebar-title">Chats</span>
-            <button type="button" class="btn-icon" id="new-chat-btn" aria-label="Start 1-to-1 chat" title="Start Chat by Username">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-                <line x1="12" y1="8" x2="12" y2="14"></line>
-                <line x1="9" y1="11" x2="15" y2="11"></line>
-              </svg>
-            </button>
+            <div style="display:flex;gap:4px;">
+              <button type="button" class="btn-icon" id="new-chat-btn" aria-label="Start 1-to-1 chat" title="Start Chat by Username">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                  <line x1="12" y1="8" x2="12" y2="14"></line>
+                  <line x1="9" y1="11" x2="15" y2="11"></line>
+                </svg>
+              </button>
+              <button type="button" class="btn-icon" id="sidebar-menu-btn" aria-label="Menu" title="Menu & Settings">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="12" cy="12" r="1"></circle>
+                  <circle cx="12" cy="5" r="1"></circle>
+                  <circle cx="12" cy="19" r="1"></circle>
+                </svg>
+              </button>
+            </div>
           </div>
           <div class="sidebar-list" id="sidebar-chats-list"></div>
         </aside>
 
         <div class="chat-main-pane">
+      <!-- Welcome / Closed Chat State (WhatsApp-style) -->
+      <div class="chat-welcome" id="chat-welcome">
+        <img src="./icon-192.png" alt="Voxo" width="68" height="68" style="border-radius:18px;margin-bottom:14px;">
+        <h2>Voxo Private Chat</h2>
+        <p>Select a chat from the left or start a new 1-to-1 conversation.</p>
+        <button type="button" class="btn btn-primary btn-sm" id="welcome-new-chat-btn">+ Start Chat by Username</button>
+      </div>
+
+      <div class="chat-active-view hidden" id="chat-active-view">
       <!-- Header -->
       <header class="chat-header" role="banner">
+        <button type="button" class="btn-icon" id="close-chat-btn" aria-label="Close chat" title="Close chat (Esc)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
         <button type="button" class="btn-icon" id="menu-btn" aria-label="Menu" aria-expanded="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <line x1="3" y1="12" x2="21" y2="12"></line>
@@ -232,6 +255,7 @@
           </svg>
         </button>
       </footer>
+      </div>
         </div>
       </div>
     </section>
