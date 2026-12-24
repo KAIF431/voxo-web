@@ -529,6 +529,9 @@ const chatEngine = {
 
       inlineRow.appendChild(meta);
       bubble.appendChild(inlineRow);
+      bubble.addEventListener('dblclick', () => {
+        if (!msg.deleted) this.toggleReaction(msg.id, '❤️');
+      });
       bubble.addEventListener('contextmenu', (e) => {
         if (msg.deleted) return;
         e.preventDefault();
