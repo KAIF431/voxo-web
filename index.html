@@ -13,8 +13,8 @@
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css?v=22">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/styles.css?v=23">
   <title>Voxo — Private Chat</title>
 </head>
 <body>
@@ -100,7 +100,10 @@
         <!-- Desktop Left Sidebar (WhatsApp-style) -->
         <aside class="chat-sidebar" id="chat-sidebar" aria-label="Chats">
           <div class="sidebar-top">
-            <span class="sidebar-title">Chats</span>
+            <div class="sidebar-brand">
+              <img src="./icon-192.png" alt="Voxo" width="26" height="26" class="brand-mini-logo">
+              <span class="sidebar-title">Voxo</span>
+            </div>
             <div style="display:flex;gap:4px;">
               <button type="button" class="btn-icon" id="new-chat-btn" aria-label="Start 1-to-1 chat" title="Start Chat by Username">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -134,11 +137,10 @@
       <!-- Welcome / Closed Chat State -->
       <div class="chat-welcome" id="chat-welcome">
         <div class="welcome-card">
-          <img src="./icon-192.png" alt="Voxo" width="60" height="60" class="welcome-logo">
-          <span class="welcome-pill">Private 1-to-1 Workspace</span>
+          <img src="./icon-192.png" alt="Voxo" width="56" height="56" class="welcome-logo">
           <h2>Voxo</h2>
-          <p>Select an active conversation or send a request using an exact username.</p>
-          <button type="button" class="btn btn-primary btn-sm" id="welcome-new-chat-btn">+ Start Chat by Username</button>
+          <p>Select a conversation or start a private 1-to-1 thread by exact username.</p>
+          <button type="button" class="btn btn-primary btn-sm" id="welcome-new-chat-btn">+ New Conversation</button>
         </div>
       </div>
 
@@ -458,6 +460,6 @@
     <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=22"></script>
+  <script type="module" src="./js/app.js?v=23"></script>
 </body>
 </html>

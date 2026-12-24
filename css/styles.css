@@ -1,37 +1,39 @@
-/* Voxo — Flagship Obsidian & Teal Design */
+/* Voxo — Original Flagship Messenger UI (Linear + Instagram DM + Arc craft) */
 :root {
-  --primary: #0d9488;
-  --primary-hover: #0f766e;
+  --primary: #0f766e;
+  --primary-hover: #0d9488;
   --accent: #2dd4bf;
-  --bg-main: #070a0e;
-  --bg-card: #0e1319;
-  --bg-elevated: #161e27;
-  --bg-glass: rgba(14, 19, 25, 0.84);
+  --bg-outer: #05070a;
+  --bg-main: #090d12;
+  --bg-card: #0e131a;
+  --bg-elevated: #161e28;
+  --bg-glass: rgba(14, 19, 26, 0.82);
   --text-main: #f1f5f9;
-  --text-muted: #8494a7;
-  --border-color: rgba(255, 255, 255, 0.08);
-  --msg-sent-bg: linear-gradient(135deg, #0d9488 0%, #0a6e67 100%);
-  --msg-received-bg: #151c24;
-  --shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
-  --bubble-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
-  --composer-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  --text-muted: #7c8da3;
+  --border-color: rgba(255, 255, 255, 0.075);
+  --msg-sent-bg: linear-gradient(135deg, #0d9488 0%, #0e7490 100%);
+  --msg-received-bg: #151c25;
+  --shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  --bubble-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+  --composer-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
   --success: #2dd4bf;
   --danger: #f43f5e;
 }
 
 [data-theme="light"] {
-  --bg-main: #f4f7f9;
+  --bg-outer: #e9eef2;
+  --bg-main: #f8fafc;
   --bg-card: #ffffff;
-  --bg-elevated: #e7eff3;
-  --bg-glass: rgba(255, 255, 255, 0.88);
+  --bg-elevated: #eff4f7;
+  --bg-glass: rgba(255, 255, 255, 0.86);
   --text-main: #0f172a;
   --text-muted: #64748b;
-  --border-color: rgba(15, 23, 42, 0.09);
-  --msg-sent-bg: linear-gradient(135deg, #0d9488 0%, #14b8a6 100%);
+  --border-color: rgba(15, 23, 42, 0.08);
+  --msg-sent-bg: linear-gradient(135deg, #0f766e 0%, #0891b2 100%);
   --msg-received-bg: #ffffff;
-  --shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
-  --bubble-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
-  --composer-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+  --shadow: 0 16px 40px rgba(15, 23, 42, 0.08);
+  --bubble-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+  --composer-shadow: 0 6px 24px rgba(15, 23, 42, 0.07);
 }
 
 *, *::before, *::after {
@@ -221,12 +223,42 @@ html, body {
 .btn-icon:disabled { opacity: 0.4; cursor: not-allowed; }
 .btn-icon.notif-active { color: var(--accent); }
 
-/* WhatsApp-style Desktop 2-Pane Shell */
+/* Desktop Native App Shell */
 .chat-shell {
   display: flex;
   height: 100%;
   width: 100%;
   overflow: hidden;
+  background: var(--bg-main);
+}
+
+@media (min-width: 769px) {
+  #chat-screen {
+    padding: 10px;
+    background: var(--bg-outer);
+  }
+  .chat-shell {
+    border-radius: 18px;
+    border: 1px solid var(--border-color);
+    box-shadow: var(--shadow);
+  }
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.brand-mini-logo {
+  border-radius: 8px;
+}
+
+.sidebar-title {
+  font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+  font-size: 1.12rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .chat-sidebar {
@@ -474,20 +506,19 @@ html, body {
   gap: 12px;
   padding: 10px 12px;
   border-radius: 14px;
-  border: none;
-  border-left: 3px solid transparent;
+  border: 1px solid transparent;
   background: transparent;
   color: var(--text-main);
   cursor: pointer;
   text-align: left;
-  transition: background-color 0.16s, border-color 0.16s;
-  margin-bottom: 2px;
+  transition: background-color 0.16s, border-color 0.16s, transform 0.1s;
+  margin-bottom: 3px;
 }
 
 .sidebar-chat-item:hover { background: var(--bg-elevated); }
 .sidebar-chat-item.active {
   background: var(--bg-elevated);
-  border-left-color: var(--accent);
+  border-color: rgba(45, 212, 191, 0.25);
 }
 
 .sidebar-chat-meta {
@@ -649,8 +680,10 @@ html, body {
 .messages-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
   padding: 0 4px;
 }
 
@@ -916,11 +949,13 @@ html, body {
 /* Floating Pill Input Bar */
 .chat-input-bar {
   background: var(--bg-glass);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--border-color);
   border-radius: 24px;
-  margin: 4px 10px max(10px, env(safe-area-inset-bottom));
+  width: calc(100% - 20px);
+  max-width: 840px;
+  margin: 4px auto max(12px, env(safe-area-inset-bottom));
   padding: 6px 8px;
   display: flex;
   align-items: flex-end;
