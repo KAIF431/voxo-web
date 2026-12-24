@@ -186,6 +186,9 @@ const chatEngine = {
         }
         if (lastAt > 0) this.knownLastMsgMap[chatId] = lastAt;
 
+        const typingTs = Number(data.typing?.[peerUid] || 0);
+        const isTyping = typingTs > 0 && (Date.now() - typingTs < 4500);
+
         chatPeers.push({
           uid: peerUid,
           chatId,
@@ -193,7 +196,8 @@ const chatEngine = {
           lastMessage: data.lastMessage || '',
           lastMessageSender: lastSender,
           lastMessageReadBy: Array.isArray(data.lastMessageReadBy) ? data.lastMessageReadBy : [],
-          lastMessageTime: data.lastMessageTime || null
+          lastMessageTime: data.lastMessageTime || null,
+          isTyping
         });
         if (!this.peerUnsubs[peerUid]) {
           this.peerUnsubs[peerUid] = onSnapshot(doc(db, 'users', peerUid), (uSnap) => {
@@ -406,15 +410,18 @@ const chatEngine = {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `sidebar-chat-item ${this.currentPeer?.uid === peer.uid ? 'active' : ''}`;
-      const preview = peer.lastMessage
-        ? peer.lastMessage
-        : (peer.isOnline ? 'Online' : 'Say hello!');
+      const preview = peer.isTyping
+        ? 'typing...'
+        : (peer.lastMessage ? peer.lastMessage : (peer.isOnline ? 'Online' : 'Say hello!'));
       const timeStr = peer.lastMessageTime ? this.formatTime(peer.lastMessageTime) : '';
       let tickHtml = '';
-      if (peer.lastMessage && peer.lastMessageSender === myUid) {
+      if (!peer.isTyping && peer.lastMessage && peer.lastMessageSender === myUid) {
         const isRead = Array.isArray(peer.lastMessageReadBy) && peer.lastMessageReadBy.includes(peer.uid);
         tickHtml = `<span class="msg-tick ${isRead ? 'read' : ''}">${isRead ? '✓✓' : '✓'}</span> `;
       }
+      const previewStyle = peer.isTyping
+        ? 'color:var(--accent);font-weight:600;'
+        : (unread > 0 ? 'color:var(--text-main);font-weight:600;' : '');
       btn.innerHTML = `
         <div class="avatar-sm">${escapeHtml((peer.username || 'V').charAt(0).toUpperCase())}</div>
         <div class="sidebar-chat-meta">
@@ -423,7 +430,7 @@ const chatEngine = {
             <span class="sidebar-chat-time">${escapeHtml(timeStr)}</span>
           </div>
           <div class="sidebar-chat-row">
-            <span class="sidebar-chat-preview" style="${unread > 0 ? 'color:var(--text-main);font-weight:600;' : ''}">${tickHtml}${escapeHtml(preview)}</span>
+            <span class="sidebar-chat-preview" style="${previewStyle}">${tickHtml}${escapeHtml(preview)}</span>
             ${unread > 0 ? `<span class="unread-badge">${unread}</span>` : ''}
           </div>
         </div>
