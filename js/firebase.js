@@ -22,6 +22,7 @@ import {
   orderBy,
   onSnapshot,
   serverTimestamp,
+  arrayUnion,
   enableIndexedDbPersistence
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
@@ -53,5 +54,6 @@ export {
   query,
   orderBy,
   onSnapshot,
-  serverTimestamp
+  serverTimestamp,
+  arrayUnion
 };

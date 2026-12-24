@@ -11,7 +11,8 @@ import {
   query,
   orderBy,
   onSnapshot,
-  serverTimestamp
+  serverTimestamp,
+  arrayUnion
 } from './firebase.js';
 import { cloudinaryConfig } from './firebase-config.js';
 import { customAuth, getChatId } from './auth.js';
@@ -214,6 +215,7 @@ const chatEngine = {
       this.messages = list;
       this.renderMessages();
       this.updatePinnedBanner();
+      this.markMessagesAsRead();
     });
   },
 
@@ -281,13 +283,22 @@ const chatEngine = {
       const flags = [
         msg.pinned && !msg.deleted ? '📌' : '',
         msg.edited && !msg.deleted ? 'edited' : '',
-        timeStr,
-        isSent ? '✓' : ''
+        timeStr
       ].filter(Boolean).join(' · ');
 
       const metaSpan = document.createElement('span');
       metaSpan.textContent = flags;
       meta.appendChild(metaSpan);
+
+      if (isSent && !msg.deleted) {
+        const peerUid = this.currentPeer?.uid;
+        const isRead = Boolean(peerUid && Array.isArray(msg.readBy) && msg.readBy.includes(peerUid));
+        const tick = document.createElement('span');
+        tick.className = `msg-tick ${isRead ? 'read' : ''}`;
+        tick.textContent = isRead ? '✓✓' : '✓';
+        tick.title = isRead ? 'Seen' : 'Sent';
+        meta.appendChild(tick);
+      }
 
       if (!msg.deleted) {
         const menuTrigger = document.createElement('button');
@@ -337,6 +348,18 @@ const chatEngine = {
     }
   },
 
+  markMessagesAsRead() {
+    if (document.hidden || !this.currentChatId || !this.currentUser) return;
+    const myUid = this.currentUser.uid;
+    this.messages.forEach((msg) => {
+      if (msg.senderId !== myUid && (!Array.isArray(msg.readBy) || !msg.readBy.includes(myUid))) {
+        updateDoc(doc(db, 'chats', this.currentChatId, 'messages', msg.id), {
+          readBy: arrayUnion(myUid)
+        }).catch(() => {});
+      }
+    });
+  },
+
   scrollToMessage(msgId) {
     const el = document.querySelector(`.msg-row[data-id="${CSS.escape(msgId)}"]`);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -384,6 +407,7 @@ const chatEngine = {
       text,
       type: 'text',
       timestamp: serverTimestamp(),
+      readBy: [myUid],
       reactions: {},
       pinned: false,
       deleted: false,
@@ -783,6 +807,12 @@ const chatEngine = {
     document.getElementById('logout-btn')?.addEventListener('click', () => {
       this.toggleDrawer(false);
       customAuth.signOut();
+    });
+    document.getElementById('header-exit-btn')?.addEventListener('click', () => {
+      customAuth.signOut();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) this.markMessagesAsRead();
     });
 
     // Drawer items
