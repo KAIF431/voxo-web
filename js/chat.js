@@ -55,6 +55,9 @@ const chatEngine = {
   unsubChat: null,
   unsubMessages: null,
   typingTimer: null,
+  initialLoaded: false,
+  knownMsgIds: new Set(),
+  unreadCount: 0,
 
   init() {
     this.bindUIEvents();
@@ -204,6 +207,8 @@ const chatEngine = {
     });
 
     if (this.unsubMessages) this.unsubMessages();
+    this.initialLoaded = false;
+    this.knownMsgIds = new Set();
     const msgsQuery = query(
       collection(db, 'chats', chatId, 'messages'),
       orderBy('timestamp', 'asc')
@@ -212,6 +217,18 @@ const chatEngine = {
     this.unsubMessages = onSnapshot(msgsQuery, (snap) => {
       const list = [];
       snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
+
+      if (this.initialLoaded) {
+        const myUid = this.currentUser?.uid;
+        list.forEach((m) => {
+          if (!this.knownMsgIds.has(m.id) && m.senderId !== myUid && !m.deleted) {
+            this.notifyIncoming(m);
+          }
+        });
+      }
+      this.knownMsgIds = new Set(list.map((m) => m.id));
+      this.initialLoaded = true;
+
       this.messages = list;
       this.renderMessages();
       this.updatePinnedBanner();
@@ -346,6 +363,64 @@ const chatEngine = {
     if (wasNearBottom) {
       container.scrollTop = container.scrollHeight;
     }
+  },
+
+  playNotifSound() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(1175, ctx.currentTime + 0.09);
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.23);
+    } catch {}
+  },
+
+  async notifyIncoming(msg) {
+    const isAway = document.hidden || !document.hasFocus();
+    if (!isAway) return;
+
+    this.unreadCount += 1;
+    document.title = `(${this.unreadCount}) Voxo — New Message`;
+    this.playNotifSound();
+
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const title = msg.senderName || this.currentPeer?.username || 'Voxo';
+    const body = msg.text || (msg.mediaType === 'video' ? 'Sent a video' : 'Sent a photo');
+    const opts = {
+      body,
+      icon: './icon-192.png',
+      badge: './favicon.png',
+      tag: 'voxo-msg',
+      renotify: true
+    };
+    try {
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.ready;
+        if (reg?.showNotification) {
+          await reg.showNotification(title, opts);
+          return;
+        }
+      }
+      const n = new Notification(title, opts);
+      n.onclick = () => { window.focus(); n.close(); };
+    } catch {}
+  },
+
+  updateNotifButton() {
+    const btn = document.getElementById('notif-btn');
+    if (!btn || !('Notification' in window)) return;
+    const granted = Notification.permission === 'granted';
+    btn.classList.toggle('notif-active', granted);
+    btn.title = granted ? 'Notifications ON' : 'Click to enable Notifications';
   },
 
   markMessagesAsRead() {
@@ -812,7 +887,37 @@ const chatEngine = {
       customAuth.signOut();
     });
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) this.markMessagesAsRead();
+      if (!document.hidden) {
+        this.unreadCount = 0;
+        document.title = 'Voxo — Private Chat';
+        this.markMessagesAsRead();
+      }
+    });
+    window.addEventListener('focus', () => {
+      this.unreadCount = 0;
+      document.title = 'Voxo — Private Chat';
+      this.markMessagesAsRead();
+    });
+
+    this.updateNotifButton();
+    document.getElementById('notif-btn')?.addEventListener('click', async () => {
+      if (!('Notification' in window)) {
+        showToast('Browser notifications not supported.');
+        return;
+      }
+      if (Notification.permission === 'granted') {
+        this.playNotifSound();
+        showToast('Notifications are ON!');
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      this.updateNotifButton();
+      if (perm === 'granted') {
+        this.playNotifSound();
+        showToast('Notifications enabled!');
+      } else {
+        showToast('Please allow notifications in browser site settings.');
+      }
     });
 
     // Drawer items

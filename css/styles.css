@@ -201,6 +201,7 @@ html, body {
 .btn-icon svg { width: 20px; height: 20px; }
 .btn-icon:hover:not(:disabled) { background: var(--bg-elevated); color: var(--accent); }
 .btn-icon:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-icon.notif-active { color: var(--accent); }
 
 /* Chat Header */
 .chat-header {
