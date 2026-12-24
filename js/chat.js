@@ -196,7 +196,6 @@ const chatEngine = {
             const uData = uSnap.data();
             const idx = this.peers.findIndex((p) => p.uid === peerUid);
             if (idx >= 0) this.peers[idx] = { ...this.peers[idx], ...uData };
-            this.renderDrawerPeers();
             this.renderSidebarPeers();
             if (this.currentPeer?.uid === peerUid) {
               this.currentPeer = { ...this.currentPeer, ...uData };
@@ -211,7 +210,6 @@ const chatEngine = {
         const prev = this.peers.find((p) => p.uid === cp.uid);
         return prev ? { ...prev, ...cp } : cp;
       });
-      this.renderDrawerPeers();
       this.renderSidebarPeers();
 
       if (this.currentPeer) {
@@ -360,23 +358,6 @@ const chatEngine = {
     document.getElementById('new-chat-modal')?.close();
     document.getElementById('partner-username-input').value = '';
     showToast(`Chat request sent to ${data.username || rawUsername}!`);
-  },
-
-  renderDrawerPeers() {
-    const container = document.getElementById('drawer-peers');
-    if (!container) return;
-    container.innerHTML = '';
-    this.peers.forEach((peer) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `peer-chip ${this.currentPeer?.uid === peer.uid ? 'active' : ''}`;
-      btn.innerHTML = `<span>${escapeHtml(peer.username)}</span><small>${peer.isOnline ? 'Online' : 'Offline'}</small>`;
-      btn.onclick = () => {
-        this.openChatWith(peer);
-        this.toggleDrawer(false);
-      };
-      container.appendChild(btn);
-    });
   },
 
   renderSidebarPeers() {

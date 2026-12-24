@@ -16,8 +16,8 @@ function applyTheme(mode) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Init theme & wallpaper
-  const savedTheme = localStorage.getItem('voxo-theme') || 'dark';
+  // Init theme & wallpaper (default: Light)
+  const savedTheme = localStorage.getItem('voxo-theme') || 'light';
   applyTheme(savedTheme);
 
   const savedWall = localStorage.getItem('voxo-wallpaper') || 'dots';
