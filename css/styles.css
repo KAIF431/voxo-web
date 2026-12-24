@@ -3,16 +3,16 @@
   --primary: #0f766e;
   --primary-hover: #0d9488;
   --accent: #2dd4bf;
-  --bg-outer: #05070a;
-  --bg-main: #090d12;
-  --bg-card: #0e131a;
-  --bg-elevated: #161e28;
-  --bg-glass: rgba(14, 19, 26, 0.82);
-  --text-main: #f1f5f9;
-  --text-muted: #7c8da3;
-  --border-color: rgba(255, 255, 255, 0.075);
+  --bg-outer: #06090d;
+  --bg-main: #0b1016;
+  --bg-card: #121922;
+  --bg-elevated: #1a2330;
+  --bg-glass: rgba(18, 25, 34, 0.88);
+  --text-main: #f8fafc;
+  --text-muted: #a3b3c6;
+  --border-color: rgba(255, 255, 255, 0.14);
   --msg-sent-bg: linear-gradient(135deg, #0d9488 0%, #0e7490 100%);
-  --msg-received-bg: #151c25;
+  --msg-received-bg: #1b2430;
   --shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
   --bubble-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
   --composer-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
@@ -1274,6 +1274,34 @@ dialog.modal.modal-full {
   0% { box-shadow: 0 0 0 0 rgba(45, 212, 191, 0.65); }
   70% { box-shadow: 0 0 0 8px rgba(45, 212, 191, 0); }
   100% { box-shadow: 0 0 0 0 rgba(45, 212, 191, 0); }
+}
+
+/* Office Privacy Shield (Screen-Guard Blur + Dimmer) */
+#chat-screen.privacy-on .msg-bubble,
+#chat-screen.privacy-on .sidebar-chat-preview,
+#chat-screen.privacy-on .sidebar-chat-name,
+#chat-screen.privacy-on .peer-name,
+#chat-screen.privacy-on .pinned-banner-text {
+  filter: blur(7px);
+  opacity: 0.55;
+  transition: filter 0.16s ease, opacity 0.16s ease;
+}
+
+#chat-screen.privacy-on .messages-container {
+  filter: brightness(0.75);
+}
+
+#chat-screen.privacy-on .msg-bubble:hover,
+#chat-screen.privacy-on .msg-bubble:active,
+#chat-screen.privacy-on .sidebar-chat-item:hover .sidebar-chat-preview,
+#chat-screen.privacy-on .sidebar-chat-item:hover .sidebar-chat-name {
+  filter: blur(0);
+  opacity: 1;
+}
+
+.btn-icon.privacy-active {
+  color: var(--accent);
+  background: rgba(45, 212, 191, 0.14);
 }
 
 .media-container {

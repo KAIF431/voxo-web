@@ -1256,6 +1256,16 @@ const chatEngine = {
     if (drawer) drawer.classList.toggle('hidden', !open);
   },
 
+  togglePrivacyShield() {
+    const scr = document.getElementById('chat-screen');
+    const btn = document.getElementById('privacy-btn');
+    if (!scr) return;
+    const on = scr.classList.toggle('privacy-on');
+    btn?.classList.toggle('privacy-active', on);
+    localStorage.setItem('voxo-privacy', on ? '1' : '0');
+    showToast(on ? 'Privacy Shield ON (hover/tap message to read)' : 'Privacy Shield OFF');
+  },
+
   formatTime(ts) {
     if (!ts) return '...';
     const d = ts.toDate ? ts.toDate() : new Date(ts);
@@ -1455,10 +1465,21 @@ const chatEngine = {
       document.getElementById('partner-username-input').focus();
     });
     document.addEventListener('keydown', (e) => {
+      if (e.altKey && (e.key === 'p' || e.key === 'P')) {
+        e.preventDefault();
+        this.togglePrivacyShield();
+        return;
+      }
       if (e.key === 'Escape' && this.currentChatId && !document.querySelector('dialog[open]')) {
         this.closeChat();
       }
     });
+
+    if (localStorage.getItem('voxo-privacy') === '1') {
+      document.getElementById('chat-screen')?.classList.add('privacy-on');
+      document.getElementById('privacy-btn')?.classList.add('privacy-active');
+    }
+    document.getElementById('privacy-btn')?.addEventListener('click', () => this.togglePrivacyShield());
     window.addEventListener('popstate', () => {
       const openModal = document.querySelector('dialog[open]');
       if (openModal) { openModal.close(); return; }
