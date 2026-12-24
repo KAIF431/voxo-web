@@ -694,9 +694,7 @@ html, body {
   flex-direction: column;
   gap: 3px;
   width: 100%;
-  max-width: 860px;
-  margin: 0 auto;
-  padding: 0 4px;
+  padding: 0 10px;
 }
 
 .date-divider {
@@ -1022,9 +1020,8 @@ html, body {
   -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--border-color);
   border-radius: 24px;
-  width: calc(100% - 20px);
-  max-width: 840px;
-  margin: 4px auto max(12px, env(safe-area-inset-bottom));
+  width: calc(100% - 24px);
+  margin: 4px 12px max(12px, env(safe-area-inset-bottom));
   padding: 6px 8px;
   display: flex;
   align-items: flex-end;
