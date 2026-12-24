@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Usernames - public read for lookup, transaction write for signup
+    match /usernames/{username} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasAll(['uid', 'passwordHash', 'createdAt']);
+    }
+
+    // Users - own data read/write, others read username/avatar only
+    match /users/{uid} {
+      allow read: if request.auth != null
+        && (request.auth.uid == uid || request.resource.data.keys().hasOnly(['username', 'avatarUrl']));
+      allow write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Chats - participants only
+    match /chats/{chatId} {
+      allow read, write: if request.auth != null
+        && request.auth.uid in resource.data.participants;
+
+      match /messages/{messageId} {
+        allow read: if request.auth != null
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+        allow create: if request.auth != null
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.timestamp == request.time;
+        allow update: if request.auth != null
+          && request.auth.uid == resource.data.senderId
+          && !resource.data.deleted
+          && (request.resource.data.edited == true || request.resource.data.deleted == true
+              || request.resource.data.reactions != resource.data.reactions
+              || request.resource.data.readBy != resource.data.readBy
+              || request.resource.data.deliveredTo != resource.data.deliveredTo);
+      }
+    }
+  }
+}
