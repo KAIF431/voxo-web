@@ -93,7 +93,13 @@ const chatEngine = {
     if (!me) return;
     this.unsubSelf = onSnapshot(doc(db, 'users', me.uid), (snap) => {
       if (!snap.exists()) return;
-      const notBefore = Number(snap.data().notBefore || 0);
+      const data = snap.data();
+      if (data.disabled) {
+        showToast('Account disabled.');
+        customAuth.signOut();
+        return;
+      }
+      const notBefore = Number(data.notBefore || 0);
       const issuedAt = customAuth.getSessionIssuedAt();
       if (notBefore > 0 && issuedAt > 0 && issuedAt < notBefore) {
         showToast('Session revoked from another device.');
