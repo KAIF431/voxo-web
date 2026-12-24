@@ -670,9 +670,6 @@ const chatEngine = {
 
       inlineRow.appendChild(meta);
       bubble.appendChild(inlineRow);
-      bubble.addEventListener('dblclick', () => {
-        if (!msg.deleted) this.toggleReaction(msg.id, '❤️');
-      });
       bubble.addEventListener('contextmenu', (e) => {
         if (msg.deleted) return;
         e.preventDefault();
@@ -1077,8 +1074,10 @@ const chatEngine = {
     const isMine = msg?.senderId === this.currentUser?.uid;
 
     const menu = document.getElementById('context-menu');
+    const copyBtn = menu.querySelector('[data-action="copy"]');
     const editBtn = menu.querySelector('[data-action="edit"]');
     const delBtn = menu.querySelector('[data-action="delete"]');
+    if (copyBtn) copyBtn.classList.toggle('hidden', !msg?.text);
     if (editBtn) editBtn.classList.toggle('hidden', !isMine || !msg?.text);
     if (delBtn) delBtn.classList.toggle('hidden', !isMine);
 
@@ -1278,13 +1277,41 @@ const chatEngine = {
     });
     sendBtn?.addEventListener('click', () => this.sendMessage());
 
-    // Media attach
+    // Media attach + Clipboard Paste (Ctrl+V photo/screenshot) + Drag & Drop
     const mediaInput = document.getElementById('media-input');
     document.getElementById('attach-btn')?.addEventListener('click', () => mediaInput?.click());
     mediaInput?.addEventListener('change', (e) => {
       const file = e.target.files?.[0];
       if (file) this.handleMediaSelect(file);
       mediaInput.value = '';
+    });
+
+    msgInput?.addEventListener('paste', (e) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type.startsWith('image/') || item.type.startsWith('video/')) {
+          const file = item.getAsFile();
+          if (file) {
+            e.preventDefault();
+            this.handleMediaSelect(file);
+            return;
+          }
+        }
+      }
+    });
+
+    const msgContainer = document.getElementById('messages-container');
+    msgContainer?.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      msgContainer.classList.add('drag-over');
+    });
+    msgContainer?.addEventListener('dragleave', () => msgContainer.classList.remove('drag-over'));
+    msgContainer?.addEventListener('drop', (e) => {
+      e.preventDefault();
+      msgContainer.classList.remove('drag-over');
+      const file = e.dataTransfer?.files?.[0];
+      if (file) this.handleMediaSelect(file);
     });
 
     // Reply cancel
@@ -1510,6 +1537,12 @@ const chatEngine = {
         document.getElementById('context-menu').classList.add('hidden');
         if (!msgId) return;
         if (action === 'reply') this.startReply(msgId);
+        if (action === 'copy') {
+          const msg = this.messages.find((m) => m.id === msgId);
+          if (msg?.text) {
+            navigator.clipboard?.writeText(msg.text).then(() => showToast('Copied!')).catch(() => {});
+          }
+        }
         if (action === 'react') this.openReactionPicker(msgId);
         if (action === 'pin') this.togglePin(msgId);
         if (action === 'edit') this.startEdit(msgId);

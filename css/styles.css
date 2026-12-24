@@ -707,12 +707,17 @@ html, body {
 }
 
 @keyframes msgIn {
-  from { opacity: 0; transform: translateY(6px) scale(0.985); }
+  from { opacity: 0; transform: translateY(14px) scale(0.96); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+@keyframes viewEnter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 @keyframes popIn {
-  from { opacity: 0; transform: scale(0.95); }
+  from { opacity: 0; transform: scale(0.92); }
   to { opacity: 1; transform: scale(1); }
 }
 
@@ -729,19 +734,38 @@ html, body {
 }
 
 .msg-row.msg-animate {
-  animation: msgIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: msgIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
+.chat-active-view:not(.hidden), .welcome-card {
+  animation: viewEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.messages-container.drag-over {
+  outline: 2px dashed var(--accent);
+  outline-offset: -8px;
+}
+
+.sidebar-chat-item:hover {
+  transform: translateX(2px);
+}
+
+.reaction-pill, .btn-icon, .btn {
+  transition: transform 0.14s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.reaction-pill:hover { transform: scale(1.06); }
+
 .drawer-content {
-  animation: drawerIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: drawerIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .context-menu, .reaction-picker, .emoji-picker, dialog.modal[open] {
-  animation: popIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: popIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .msg-row, .drawer-content, .context-menu, .reaction-picker, .emoji-picker, dialog.modal[open] {
+  .msg-row, .msg-row.msg-animate, .chat-active-view, .welcome-card, .drawer-content, .context-menu, .reaction-picker, .emoji-picker, dialog.modal[open] {
     animation: none !important;
   }
 }
