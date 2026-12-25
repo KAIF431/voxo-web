@@ -489,8 +489,28 @@ const chatEngine = {
     delete this.chatUnreadMap[chatId];
     this.renderSidebarPeers();
 
+    if (this.unsubChat) {
+      this.unsubChat();
+      this.unsubChat = null;
+    }
+    if (this.unsubMessages) {
+      this.unsubMessages();
+      this.unsubMessages = null;
+    }
+    this.messages = [];
+    this.knownMsgIds = new Set();
+    this.renderedMsgIds = new Set();
+    this.initialLoaded = false;
+    this.firstRenderForChat = true;
+    document.getElementById('presence-bar')?.classList.add('hidden');
+    const msgListEl = document.getElementById('messages-list');
+    if (msgListEl) {
+      msgListEl.innerHTML = '<div class="empty-chat"><p>Loading messages...</p></div>';
+    }
+
     const chatRef = doc(db, 'chats', chatId);
     const chatSnap = await getDoc(chatRef);
+    if (this.currentChatId !== chatId) return;
     if (!chatSnap.exists()) {
       await setDoc(chatRef, {
         participants: [me.uid, peer.uid],
@@ -501,9 +521,9 @@ const chatEngine = {
         createdAt: serverTimestamp(),
         typing: {}
       });
+      if (this.currentChatId !== chatId) return;
     }
 
-    if (this.unsubChat) this.unsubChat();
     this.sendPresence(true);
     if (this.presenceTimer) clearInterval(this.presenceTimer);
     this.presenceTimer = setInterval(() => {
@@ -513,6 +533,7 @@ const chatEngine = {
     }, 10000);
 
     this.unsubChat = onSnapshot(chatRef, (snap) => {
+      if (this.currentChatId !== chatId) return;
       const data = snap.data();
       const presBar = document.getElementById('presence-bar');
       const presLabel = document.getElementById('presence-label');
@@ -548,6 +569,7 @@ const chatEngine = {
     );
 
     this.unsubMessages = onSnapshot(msgsQuery, (snap) => {
+      if (this.currentChatId !== chatId) return;
       const list = [];
       snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
 
