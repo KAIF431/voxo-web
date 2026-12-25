@@ -30,7 +30,7 @@ import {
   serverTimestamp,
   arrayUnion
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { firebaseConfig } from './firebase-config.js?v=43';
+import { firebaseConfig } from './firebase-config.js?v=44';
 
 // One-time cleanup of any stuck Firestore IndexedDB queue from v41 or earlier
 try {

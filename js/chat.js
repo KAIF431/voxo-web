@@ -16,9 +16,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=43';
-import { cloudinaryConfig } from './firebase-config.js?v=43';
-import { customAuth, getChatId } from './auth.js?v=43';
+} from './firebase.js?v=44';
+import { cloudinaryConfig } from './firebase-config.js?v=44';
+import { customAuth, getChatId } from './auth.js?v=44';
 
 const MAX_MEDIA_BYTES = 50 * 1024 * 1024; // Strict 50MB limit
 
@@ -533,7 +533,7 @@ const chatEngine = {
       if (this.currentChatId && !document.hidden && document.hasFocus()) {
         this.sendPresence(true);
       }
-    }, 10000);
+    }, 45000);
 
     this.unsubChat = onSnapshot(chatRef, (snap) => {
       if (this.currentChatId !== chatId) return;
@@ -544,7 +544,7 @@ const chatEngine = {
       const peerTypingTs = data.typing?.[peer.uid] || 0;
       const isTyping = Date.now() - peerTypingTs < 4500;
       const peerPresTs = data.presence?.[peer.uid] || 0;
-      const isHere = Date.now() - peerPresTs < 18000;
+      const isHere = Date.now() - peerPresTs < 65000;
 
       if (this.currentPeer && this.currentPeer.uid === peer.uid) {
         this.currentPeer.isInThisChat = isHere;
@@ -1295,6 +1295,9 @@ const chatEngine = {
 
   sendTyping(isTyping) {
     if (!this.currentChatId || !this.currentUser) return;
+    const now = Date.now();
+    if (isTyping && this._lastTypingSent && (now - this._lastTypingSent < 2500)) return;
+    this._lastTypingSent = isTyping ? now : 0;
     updateDoc(doc(db, 'chats', this.currentChatId), {
       [`typing.${this.currentUser.uid}`]: isTyping ? Date.now() : 0
     }).catch(() => {});
