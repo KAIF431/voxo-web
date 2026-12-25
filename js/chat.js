@@ -982,15 +982,18 @@ const chatEngine = {
 
     try {
       const box = document.getElementById('messages-container');
-      await Promise.all([
-        addDoc(collection(db, 'chats', chatId, 'messages'), payload),
-        setDoc(doc(db, 'chats', chatId), {
-          lastMessage: text,
-          lastMessageSender: myUid,
-          lastMessageReadBy: [myUid],
-          lastMessageDeliveredTo: [],
-          lastMessageTime: serverTimestamp()
-        }, { merge: true })
+      await Promise.race([
+        Promise.all([
+          addDoc(collection(db, 'chats', chatId, 'messages'), payload),
+          setDoc(doc(db, 'chats', chatId), {
+            lastMessage: text,
+            lastMessageSender: myUid,
+            lastMessageReadBy: [myUid],
+            lastMessageDeliveredTo: [],
+            lastMessageTime: serverTimestamp()
+          }, { merge: true })
+        ]),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Network timeout — check connection')), 12000))
       ]);
       if (box) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
       this.sendTyping(false);

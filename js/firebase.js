@@ -28,8 +28,7 @@ import {
   orderBy,
   onSnapshot,
   serverTimestamp,
-  arrayUnion,
-  enableIndexedDbPersistence
+  arrayUnion
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 
@@ -38,11 +37,8 @@ const auth = getAuth(app);
 // Keep session across mobile PWA swipe-close (Incognito & other devices remain isolated)
 setPersistence(auth, browserLocalPersistence).catch(() => {});
 const db = initializeFirestore(app, {
-  experimentalAutoDetectLongPolling: true
+  experimentalForceLongPolling: true
 });
-
-// Enable offline Firestore persistence quietly
-enableIndexedDbPersistence(db).catch(() => {});
 
 export {
   app,
