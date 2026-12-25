@@ -698,7 +698,7 @@ const chatEngine = {
 
       const meta = document.createElement('div');
       meta.className = 'msg-meta';
-      const timeStr = this.formatTime(msg.timestamp);
+      const timeStr = this.formatTime(msg.timestamp || msg.clientTime);
       const flags = [
         msg.pinned && !msg.deleted ? '📌' : '',
         msg.edited && !msg.deleted ? 'edited' : '',
@@ -711,12 +711,15 @@ const chatEngine = {
 
       if (isSent && !msg.deleted) {
         const peerUid = this.currentPeer?.uid;
-        const isRead = Boolean(peerUid && Array.isArray(msg.readBy) && msg.readBy.includes(peerUid));
-        const isDelivered = isRead || Boolean(this.currentPeer?.isOnline) || Boolean(peerUid && Array.isArray(msg.deliveredTo) && msg.deliveredTo.includes(peerUid));
+        const isPending = !msg.timestamp;
+        const lastMs = this.currentPeer?.lastSeen?.toDate ? this.currentPeer.lastSeen.toDate().getTime() : 0;
+        const isPeerOnlineFresh = Boolean(this.currentPeer?.isOnline) && (lastMs === 0 || (Date.now() - lastMs < 40000));
+        const isRead = !isPending && Boolean(peerUid && Array.isArray(msg.readBy) && msg.readBy.includes(peerUid));
+        const isDelivered = isRead || (!isPending && (isPeerOnlineFresh || Boolean(peerUid && Array.isArray(msg.deliveredTo) && msg.deliveredTo.includes(peerUid))));
         const tick = document.createElement('span');
         tick.className = `msg-tick ${isRead ? 'read' : ''}`;
-        tick.textContent = isDelivered ? '✓✓' : '✓';
-        tick.title = isRead ? 'Seen' : (isDelivered ? 'Delivered' : 'Sent');
+        tick.textContent = isPending ? '🕒' : (isDelivered ? '✓✓' : '✓');
+        tick.title = isPending ? 'Sending...' : (isRead ? 'Seen' : (isDelivered ? 'Delivered' : 'Sent'));
         meta.appendChild(tick);
       }
 
@@ -960,6 +963,7 @@ const chatEngine = {
       text,
       type: 'text',
       timestamp: serverTimestamp(),
+      clientTime: Date.now(),
       readBy: [myUid],
       reactions: {},
       pinned: false,
@@ -972,17 +976,23 @@ const chatEngine = {
       this.clearReplyOrEdit();
     }
 
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      showToast('Offline: message will send when back online.');
+    }
+
     try {
-      await addDoc(collection(db, 'chats', chatId, 'messages'), payload);
       const box = document.getElementById('messages-container');
+      await Promise.all([
+        addDoc(collection(db, 'chats', chatId, 'messages'), payload),
+        setDoc(doc(db, 'chats', chatId), {
+          lastMessage: text,
+          lastMessageSender: myUid,
+          lastMessageReadBy: [myUid],
+          lastMessageDeliveredTo: [],
+          lastMessageTime: serverTimestamp()
+        }, { merge: true })
+      ]);
       if (box) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
-      await setDoc(doc(db, 'chats', chatId), {
-        lastMessage: text,
-        lastMessageSender: myUid,
-        lastMessageReadBy: [myUid],
-        lastMessageDeliveredTo: [],
-        lastMessageTime: serverTimestamp()
-      }, { merge: true });
       this.sendTyping(false);
     } catch (err) {
       showToast(`Send failed: ${err.message}`);

@@ -14,7 +14,7 @@ import {
   signOut as fbSignOut
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
-  getFirestore,
+  initializeFirestore,
   collection,
   doc,
   getDoc,
@@ -37,7 +37,9 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 // Keep session across mobile PWA swipe-close (Incognito & other devices remain isolated)
 setPersistence(auth, browserLocalPersistence).catch(() => {});
-const db = getFirestore(app);
+const db = initializeFirestore(app, {
+  experimentalAutoDetectLongPolling: true
+});
 
 // Enable offline Firestore persistence quietly
 enableIndexedDbPersistence(db).catch(() => {});
