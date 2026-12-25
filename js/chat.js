@@ -185,6 +185,7 @@ const chatEngine = {
             }
             if (this.currentChatId !== chatId || document.hidden || !document.hasFocus()) {
               this.notifyIncoming({
+                chatId,
                 senderName: fallbackName,
                 text: data.lastMessage || 'New message'
               }, true);
@@ -803,20 +804,31 @@ const chatEngine = {
       body,
       icon: './icon-192.png',
       badge: './favicon.png',
-      tag: 'voxo-msg',
-      renotify: true
+      tag: msg.chatId || this.currentChatId || 'voxo-msg',
+      renotify: true,
+      vibrate: [180, 80, 180]
     };
-    try {
-      const n = new Notification(title, opts);
-      n.onclick = () => { window.focus(); n.close(); };
-    } catch {
+    await this.showSystemNotification(title, opts);
+  },
+
+  async showSystemNotification(title, opts) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    if ('serviceWorker' in navigator) {
       try {
-        if ('serviceWorker' in navigator) {
-          const reg = await navigator.serviceWorker.ready;
-          if (reg?.showNotification) await reg.showNotification(title, opts);
+        const reg = await Promise.race([
+          navigator.serviceWorker.ready,
+          new Promise((_, rej) => setTimeout(() => rej(new Error('sw_timeout')), 1500))
+        ]);
+        if (reg?.showNotification) {
+          await reg.showNotification(title, opts);
+          return;
         }
       } catch {}
     }
+    try {
+      const n = new Notification(title, opts);
+      n.onclick = () => { window.focus(); n.close(); };
+    } catch {}
   },
 
   formatDateLabel(ts) {
@@ -1608,9 +1620,12 @@ const chatEngine = {
       }
       if (Notification.permission === 'granted') {
         this.playNotifSound();
-        try {
-          new Notification('Voxo', { body: 'Notifications are active!', icon: './icon-192.png' });
-        } catch {}
+        await this.showSystemNotification('Voxo', {
+          body: 'Notifications are active!',
+          icon: './icon-192.png',
+          badge: './favicon.png',
+          tag: 'voxo-test'
+        });
         showToast('Notifications are ON!');
         return;
       }
@@ -1618,6 +1633,12 @@ const chatEngine = {
       this.updateNotifButton();
       if (perm === 'granted') {
         this.playNotifSound();
+        await this.showSystemNotification('Voxo', {
+          body: 'Notifications enabled!',
+          icon: './icon-192.png',
+          badge: './favicon.png',
+          tag: 'voxo-test'
+        });
         showToast('Notifications enabled!');
       } else {
         showToast('Please allow notifications in browser site settings.');
