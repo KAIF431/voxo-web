@@ -16,9 +16,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js';
-import { cloudinaryConfig } from './firebase-config.js';
-import { customAuth, getChatId } from './auth.js';
+} from './firebase.js?v=43';
+import { cloudinaryConfig } from './firebase-config.js?v=43';
+import { customAuth, getChatId } from './auth.js?v=43';
 
 const MAX_MEDIA_BYTES = 50 * 1024 * 1024; // Strict 50MB limit
 
