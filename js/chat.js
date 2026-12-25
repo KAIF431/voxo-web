@@ -424,8 +424,10 @@ const chatEngine = {
       const timeStr = peer.lastMessageTime ? this.formatTime(peer.lastMessageTime) : '';
       let tickHtml = '';
       if (!peer.isTyping && peer.lastMessage && peer.lastMessageSender === myUid) {
+        const lastMs = peer.lastSeen?.toDate ? peer.lastSeen.toDate().getTime() : 0;
+        const isOnlineFresh = Boolean(peer.isOnline) && (lastMs === 0 || (Date.now() - lastMs < 40000));
         const isRead = Array.isArray(peer.lastMessageReadBy) && peer.lastMessageReadBy.includes(peer.uid);
-        const isDelivered = isRead || Boolean(peer.isOnline) || (Array.isArray(peer.lastMessageDeliveredTo) && peer.lastMessageDeliveredTo.includes(peer.uid));
+        const isDelivered = isRead || isOnlineFresh || (Array.isArray(peer.lastMessageDeliveredTo) && peer.lastMessageDeliveredTo.includes(peer.uid));
         tickHtml = `<span class="msg-tick ${isRead ? 'read' : ''}">${isDelivered ? '✓✓' : '✓'}</span> `;
       }
       const previewStyle = peer.isTyping
@@ -588,23 +590,24 @@ const chatEngine = {
       if (list.length > 0 && this.currentPeer) {
         const last = list[list.length - 1];
         const idx = this.peers.findIndex((p) => p.uid === this.currentPeer.uid);
-        if (last.senderId && this.currentPeer.lastMessageSender !== last.senderId) {
-          this.currentPeer.lastMessageSender = last.senderId;
-          this.currentPeer.lastMessageReadBy = Array.isArray(last.readBy) ? last.readBy : [];
+        const actualReadBy = Array.isArray(last.readBy) ? last.readBy : [];
+        const cachedReadBy = Array.isArray(this.currentPeer.lastMessageReadBy) ? this.currentPeer.lastMessageReadBy : [];
+        const readByMismatch =
+          actualReadBy.length !== cachedReadBy.length ||
+          actualReadBy.some((u) => !cachedReadBy.includes(u));
+        const senderMismatch = Boolean(last.senderId && this.currentPeer.lastMessageSender !== last.senderId);
+
+        if (senderMismatch || readByMismatch) {
+          this.currentPeer.lastMessageSender = last.senderId || this.currentPeer.lastMessageSender;
+          this.currentPeer.lastMessageReadBy = [...actualReadBy];
           if (idx >= 0) {
-            this.peers[idx].lastMessageSender = last.senderId;
-            this.peers[idx].lastMessageReadBy = this.currentPeer.lastMessageReadBy;
+            this.peers[idx].lastMessageSender = this.currentPeer.lastMessageSender;
+            this.peers[idx].lastMessageReadBy = [...actualReadBy];
           }
           updateDoc(doc(db, 'chats', chatId), {
-            lastMessageSender: last.senderId,
-            lastMessageReadBy: this.currentPeer.lastMessageReadBy
+            lastMessageSender: this.currentPeer.lastMessageSender,
+            lastMessageReadBy: actualReadBy
           }).catch(() => {});
-        } else if (last.senderId === this.currentUser?.uid && Array.isArray(last.readBy) && last.readBy.includes(this.currentPeer.uid)) {
-          if (!Array.isArray(this.currentPeer.lastMessageReadBy) || !this.currentPeer.lastMessageReadBy.includes(this.currentPeer.uid)) {
-            this.currentPeer.lastMessageReadBy = [...(this.currentPeer.lastMessageReadBy || []), this.currentPeer.uid];
-            if (idx >= 0) this.peers[idx].lastMessageReadBy = this.currentPeer.lastMessageReadBy;
-            updateDoc(doc(db, 'chats', chatId), { lastMessageReadBy: arrayUnion(this.currentPeer.uid) }).catch(() => {});
-          }
         }
       }
       this.renderMessages();
@@ -965,6 +968,7 @@ const chatEngine = {
         lastMessage: text,
         lastMessageSender: myUid,
         lastMessageReadBy: [myUid],
+        lastMessageDeliveredTo: [],
         lastMessageTime: serverTimestamp()
       }, { merge: true });
       this.sendTyping(false);
@@ -1063,6 +1067,7 @@ const chatEngine = {
           lastMessage: cleanCaption || (mediaType === 'video' ? 'Sent a video' : 'Sent a photo'),
           lastMessageSender: myUid,
           lastMessageReadBy: [myUid],
+          lastMessageDeliveredTo: [],
           lastMessageTime: serverTimestamp()
         }, { merge: true });
       } catch (err) {
