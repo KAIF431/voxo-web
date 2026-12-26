@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=52';
-import { cloudinaryConfig } from './firebase-config.js?v=52';
-import { customAuth, getChatId } from './auth.js?v=52';
+} from './firebase.js?v=53';
+import { cloudinaryConfig } from './firebase-config.js?v=53';
+import { customAuth, getChatId } from './auth.js?v=53';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -634,6 +634,7 @@ const chatEngine = {
   async startChatByUsername(rawUsername) {
     const me = this.currentUser;
     const errEl = document.getElementById('new-chat-error');
+    const submitBtn = document.querySelector('#new-chat-form button[type="submit"]');
     if (errEl) errEl.textContent = '';
     const uname = String(rawUsername || '').trim().toLowerCase();
     if (!uname) return;
@@ -641,69 +642,76 @@ const chatEngine = {
       if (errEl) errEl.textContent = 'You cannot chat with yourself.';
       return;
     }
-    const snap = await getDoc(doc(db, 'usernames', uname));
-    if (!snap.exists()) {
-      if (errEl) errEl.textContent = 'User not found. Check exact username.';
-      return;
-    }
-    const data = snap.data();
-    const chatId = getChatId(me.uid, data.uid);
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Sending...'; }
+    try {
+      const snap = await getDoc(doc(db, 'usernames', uname));
+      if (!snap.exists()) {
+        if (errEl) errEl.textContent = 'User not found. Check exact username.';
+        return;
+      }
+      const data = snap.data();
+      const chatId = getChatId(me.uid, data.uid);
 
-    // If chat already exists in local list, RTDB, or Firestore, open it directly
-    const existingPeer = this.peers.find((p) => p.uid === data.uid);
-    if (existingPeer) {
+      // If chat already exists in local list, RTDB, or Firestore, open it directly
+      const existingPeer = this.peers.find((p) => p.uid === data.uid);
+      if (existingPeer) {
+        document.getElementById('new-chat-modal')?.close();
+        document.getElementById('partner-username-input').value = '';
+        await this.openChatWith(existingPeer);
+        return;
+      }
+      const rtChatSnap = await rtdbGet(rtdbRef(rtdb, `rtChats/${me.uid}/${data.uid}`));
+      if (rtChatSnap.exists()) {
+        document.getElementById('new-chat-modal')?.close();
+        document.getElementById('partner-username-input').value = '';
+        await this.openChatWith({ uid: data.uid, username: data.username || rawUsername });
+        return;
+      }
+      const existingChat = await getDoc(doc(db, 'chats', chatId)).catch(() => null);
+      if (existingChat?.exists()) {
+        document.getElementById('new-chat-modal')?.close();
+        document.getElementById('partner-username-input').value = '';
+        await this.openChatWith({ uid: data.uid, username: data.username || rawUsername });
+        return;
+      }
+
+      // Check if partner already sent us a request in RTDB
+      const incomingSnap = await rtdbGet(rtdbRef(rtdb, `rtRequests/${me.uid}/${chatId}`));
+      if (incomingSnap.exists() && incomingSnap.val()?.status === 'pending') {
+        await this.acceptChatRequest({ id: chatId, ...incomingSnap.val() });
+        document.getElementById('new-chat-modal')?.close();
+        document.getElementById('partner-username-input').value = '';
+        return;
+      }
+
+      // Check if we already sent a pending request
+      const sentSnap = await rtdbGet(rtdbRef(rtdb, `rtRequests/${data.uid}/${chatId}`));
+      if (sentSnap.exists() && sentSnap.val()?.status === 'pending') {
+        if (errEl) errEl.textContent = 'Request already sent. Waiting for approval.';
+        return;
+      }
+
+      // Send new chat request via RTDB (instant, zero Firestore write quota)
+      const reqPayload = {
+        fromUid: me.uid,
+        fromUsername: me.displayName || 'User',
+        toUid: data.uid,
+        toUsername: data.username || rawUsername,
+        status: 'pending',
+        createdAt: Date.now()
+      };
+      await Promise.all([
+        rtdbSet(rtdbRef(rtdb, `rtRequests/${data.uid}/${chatId}`), reqPayload),
+        rtdbSet(rtdbRef(rtdb, `rtSentRequests/${me.uid}/${chatId}`), reqPayload)
+      ]);
       document.getElementById('new-chat-modal')?.close();
       document.getElementById('partner-username-input').value = '';
-      await this.openChatWith(existingPeer);
-      return;
+      showToast(`Chat request sent to ${data.username || rawUsername}!`);
+    } catch (err) {
+      if (errEl) errEl.textContent = err.message || 'Could not send request.';
+    } finally {
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Send Chat Request'; }
     }
-    const rtChatSnap = await rtdbGet(rtdbRef(rtdb, `rtChats/${me.uid}/${data.uid}`));
-    if (rtChatSnap.exists()) {
-      document.getElementById('new-chat-modal')?.close();
-      document.getElementById('partner-username-input').value = '';
-      await this.openChatWith({ uid: data.uid, username: data.username || rawUsername });
-      return;
-    }
-    const existingChat = await getDoc(doc(db, 'chats', chatId)).catch(() => null);
-    if (existingChat?.exists()) {
-      document.getElementById('new-chat-modal')?.close();
-      document.getElementById('partner-username-input').value = '';
-      await this.openChatWith({ uid: data.uid, username: data.username || rawUsername });
-      return;
-    }
-
-    // Check if partner already sent us a request in RTDB
-    const incomingSnap = await rtdbGet(rtdbRef(rtdb, `rtRequests/${me.uid}/${chatId}`));
-    if (incomingSnap.exists() && incomingSnap.val()?.status === 'pending') {
-      await this.acceptChatRequest({ id: chatId, ...incomingSnap.val() });
-      document.getElementById('new-chat-modal')?.close();
-      document.getElementById('partner-username-input').value = '';
-      return;
-    }
-
-    // Check if we already sent a pending request
-    const sentSnap = await rtdbGet(rtdbRef(rtdb, `rtRequests/${data.uid}/${chatId}`));
-    if (sentSnap.exists() && sentSnap.val()?.status === 'pending') {
-      if (errEl) errEl.textContent = 'Request already sent. Waiting for approval.';
-      return;
-    }
-
-    // Send new chat request via RTDB (instant, zero Firestore write quota)
-    const reqPayload = {
-      fromUid: me.uid,
-      fromUsername: me.displayName || 'User',
-      toUid: data.uid,
-      toUsername: data.username || rawUsername,
-      status: 'pending',
-      createdAt: Date.now()
-    };
-    await Promise.all([
-      rtdbSet(rtdbRef(rtdb, `rtRequests/${data.uid}/${chatId}`), reqPayload),
-      rtdbSet(rtdbRef(rtdb, `rtSentRequests/${me.uid}/${chatId}`), reqPayload)
-    ]);
-    document.getElementById('new-chat-modal')?.close();
-    document.getElementById('partner-username-input').value = '';
-    showToast(`Chat request sent to ${data.username || rawUsername}!`);
   },
 
   renderSidebarPeers() {
@@ -1037,6 +1045,9 @@ const chatEngine = {
           img.src = msg.mediaUrl;
           img.alt = 'Shared photo';
           img.loading = 'lazy';
+          img.onload = () => {
+            if (wasNearBottom) container.scrollTop = container.scrollHeight;
+          };
           img.onclick = () => this.openMediaPreview(msg.mediaUrl, 'image');
           mediaWrap.appendChild(img);
         }
@@ -1403,11 +1414,16 @@ const chatEngine = {
     }
 
     this.pendingMediaFile = file;
+    if (this._pendingObjUrl) {
+      URL.revokeObjectURL(this._pendingObjUrl);
+      this._pendingObjUrl = null;
+    }
     const previewBox = document.getElementById('media-send-preview');
     const captionInput = document.getElementById('media-caption-input');
     const modal = document.getElementById('media-send-modal');
     if (captionInput) captionInput.value = '';
     const objUrl = URL.createObjectURL(file);
+    this._pendingObjUrl = objUrl;
     const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
     if (previewBox) {
       previewBox.innerHTML = file.type.startsWith('video/')
@@ -1912,6 +1928,10 @@ const chatEngine = {
     // Media Send Preview Modal actions
     const closeMediaSend = () => {
       this.pendingMediaFile = null;
+      if (this._pendingObjUrl) {
+        URL.revokeObjectURL(this._pendingObjUrl);
+        this._pendingObjUrl = null;
+      }
       document.getElementById('media-send-modal')?.close();
     };
     document.getElementById('media-send-cancel')?.addEventListener('click', closeMediaSend);
