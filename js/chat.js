@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=53';
-import { cloudinaryConfig } from './firebase-config.js?v=53';
-import { customAuth, getChatId } from './auth.js?v=53';
+} from './firebase.js?v=54';
+import { cloudinaryConfig } from './firebase-config.js?v=54';
+import { customAuth, getChatId } from './auth.js?v=54';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -62,10 +62,16 @@ function escapeHtml(str) {
 function showToast(msg) {
   const toast = document.getElementById('toast');
   if (!toast) return;
+  const openDlg = document.querySelector('dialog[open]');
+  const host = openDlg || document.body;
+  if (toast.parentElement !== host) host.appendChild(toast);
   toast.textContent = msg;
   toast.classList.remove('hidden');
   clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => toast.classList.add('hidden'), 2800);
+  showToast._t = setTimeout(() => {
+    toast.classList.add('hidden');
+    if (toast.parentElement !== document.body) document.body.appendChild(toast);
+  }, 2800);
 }
 
 const chatEngine = {
@@ -2222,13 +2228,18 @@ const chatEngine = {
     // Edit Own Display Name
     document.getElementById('save-display-name-btn')?.addEventListener('click', async () => {
       const input = document.getElementById('display-name-input');
+      const btn = document.getElementById('save-display-name-btn');
+      const statusEl = document.getElementById('display-name-status');
       const newName = (input?.value || '').trim();
       if (newName.length < 2 || newName.length > 25) {
+        if (statusEl) { statusEl.textContent = 'Name must be 2–25 characters.'; statusEl.style.color = '#ef4444'; }
         showToast('Name must be 2–25 characters.');
         return;
       }
       const user = this.currentUser;
       if (!user) return;
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+      if (statusEl) statusEl.textContent = '';
       try {
         await updateProfile(user, { displayName: newName });
         await rtdbSet(rtdbRef(rtdb, `rtProfiles/${user.uid}`), { displayName: newName });
@@ -2237,8 +2248,13 @@ const chatEngine = {
         const myAvatarEl = document.getElementById('my-avatar');
         if (myNameEl) myNameEl.textContent = newName;
         if (myAvatarEl) myAvatarEl.textContent = newName.charAt(0).toUpperCase();
+        if (statusEl) { statusEl.textContent = 'Saved! Your display name is updated.'; statusEl.style.color = '#10b981'; }
+        if (btn) btn.textContent = 'Saved ✓';
+        setTimeout(() => { if (btn) { btn.disabled = false; btn.textContent = 'Save'; } }, 1800);
         showToast('Your display name updated!');
       } catch (err) {
+        if (statusEl) { statusEl.textContent = `Failed: ${err.message}`; statusEl.style.color = '#ef4444'; }
+        if (btn) { btn.disabled = false; btn.textContent = 'Save'; }
         showToast(`Failed: ${err.message}`);
       }
     });
