@@ -33,13 +33,15 @@ import {
 import {
   getDatabase,
   ref as rtdbRef,
+  push as rtdbPush,
   set as rtdbSet,
   update as rtdbUpdate,
+  remove as rtdbRemove,
   onValue as rtdbOnValue,
   onDisconnect as rtdbOnDisconnect,
   serverTimestamp as rtdbServerTimestamp
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
-import { firebaseConfig } from './firebase-config.js?v=46';
+import { firebaseConfig } from './firebase-config.js?v=47';
 
 // One-time cleanup of any stuck Firestore IndexedDB queue from v41 or earlier
 try {
@@ -70,8 +72,10 @@ export {
   db,
   rtdb,
   rtdbRef,
+  rtdbPush,
   rtdbSet,
   rtdbUpdate,
+  rtdbRemove,
   rtdbOnValue,
   rtdbOnDisconnect,
   rtdbServerTimestamp,

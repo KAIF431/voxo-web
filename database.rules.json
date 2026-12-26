@@ -13,6 +13,18 @@
           ".write": "auth != null && auth.uid === $uid && $chatId.contains(auth.uid)"
         }
       }
+    },
+    "rtMessages": {
+      "$chatId": {
+        ".read": "auth != null && $chatId.contains(auth.uid)",
+        ".write": "auth != null && $chatId.contains(auth.uid)"
+      }
+    },
+    "rtChatMeta": {
+      "$chatId": {
+        ".read": "auth != null && $chatId.contains(auth.uid)",
+        ".write": "auth != null && $chatId.contains(auth.uid)"
+      }
     }
   }
 }

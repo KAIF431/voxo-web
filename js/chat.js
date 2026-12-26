@@ -4,9 +4,13 @@ import {
   db,
   rtdb,
   rtdbRef,
+  rtdbPush,
+  rtdbSet,
   rtdbUpdate,
+  rtdbRemove,
   rtdbOnValue,
   rtdbOnDisconnect,
+  rtdbServerTimestamp,
   collection,
   doc,
   getDoc,
@@ -21,9 +25,22 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=46';
-import { cloudinaryConfig } from './firebase-config.js?v=46';
-import { customAuth, getChatId } from './auth.js?v=46';
+} from './firebase.js?v=47';
+import { cloudinaryConfig } from './firebase-config.js?v=47';
+import { customAuth, getChatId } from './auth.js?v=47';
+
+function hasUid(val, uid) {
+  if (!val || !uid) return false;
+  return Array.isArray(val) ? val.includes(uid) : Boolean(val[uid]);
+}
+
+function toMillis(ts) {
+  if (!ts) return 0;
+  if (typeof ts === 'number') return ts;
+  if (typeof ts.toDate === 'function') return ts.toDate().getTime();
+  const n = new Date(ts).getTime();
+  return Number.isFinite(n) ? n : 0;
+}
 
 const MAX_MEDIA_BYTES = 50 * 1024 * 1024; // Strict 50MB limit
 
@@ -175,12 +192,6 @@ const chatEngine = {
         const lastAt = data.lastMessageTime?.toDate ? data.lastMessageTime.toDate().getTime() : 0;
         const lastDelivered = Array.isArray(data.lastMessageDeliveredTo) ? data.lastMessageDeliveredTo : [];
 
-        if (lastSender && lastSender !== me.uid && !lastDelivered.includes(me.uid)) {
-          updateDoc(doc(db, 'chats', chatId), {
-            lastMessageDeliveredTo: arrayUnion(me.uid)
-          }).catch(() => {});
-        }
-
         // All-chats real-time notification when a new message arrives in ANY chat
         if (this.chatInitialLoaded && lastAt > 0) {
           const prevAt = this.knownLastMsgMap[chatId] || 0;
@@ -197,7 +208,7 @@ const chatEngine = {
             }
           }
         }
-        if (lastAt > 0) this.knownLastMsgMap[chatId] = lastAt;
+        if (lastAt > 0) this.knownLastMsgMap[chatId] = Math.max(this.knownLastMsgMap[chatId] || 0, lastAt);
 
         const typingTs = Number(data.typing?.[peerUid] || 0);
         const isTyping = typingTs > 0 && (Date.now() - typingTs < 4500);
@@ -245,20 +256,90 @@ const chatEngine = {
           });
           const u3 = rtdbOnValue(rtdbRef(rtdb, `chatSignals/${chatId}/${peerUid}`), (sSnap) => {
             const sData = sSnap.val() || {};
-            const typingTs = Number(sData.typing || 0);
-            const isTyping = typingTs > 0 && (Date.now() - typingTs < 4500);
+            const typingTs2 = Number(sData.typing || 0);
+            const isTyping2 = typingTs2 > 0 && (Date.now() - typingTs2 < 4500);
             const idx = this.peers.findIndex((p) => p.uid === peerUid);
-            if (idx >= 0) this.peers[idx].isTyping = isTyping;
+            if (idx >= 0) this.peers[idx].isTyping = isTyping2;
             this.renderSidebarPeers();
           });
-          this.peerUnsubs[peerUid] = () => { u1(); u2(); u3(); };
+          let rtMetaInit = false;
+          const u4 = rtdbOnValue(rtdbRef(rtdb, `rtChatMeta/${chatId}`), (mSnap) => {
+            const mData = mSnap.val();
+            if (!mData) { rtMetaInit = true; return; }
+            const rtAt = Number(mData.lastMessageTime || 0);
+            const rtSender = mData.lastMessageSender || '';
+            const rtDelivered = mData.lastMessageDeliveredTo || {};
+
+            if (rtSender && rtSender !== me.uid && !hasUid(rtDelivered, me.uid)) {
+              rtdbUpdate(rtdbRef(rtdb, `rtChatMeta/${chatId}/lastMessageDeliveredTo`), {
+                [me.uid]: true
+              }).catch(() => {});
+            }
+
+            if (rtMetaInit && rtAt > 0) {
+              const prevAt = this.knownLastMsgMap[chatId] || 0;
+              if (rtAt > prevAt && rtSender && rtSender !== me.uid) {
+                if (this.currentChatId !== chatId) {
+                  this.chatUnreadMap[chatId] = (this.chatUnreadMap[chatId] || 0) + 1;
+                }
+                if (this.currentChatId !== chatId || document.hidden || !document.hasFocus()) {
+                  this.notifyIncoming({
+                    chatId,
+                    senderName: fallbackName,
+                    text: mData.lastMessage || 'New message'
+                  }, true);
+                }
+              }
+            }
+            rtMetaInit = true;
+            if (rtAt > 0) this.knownLastMsgMap[chatId] = Math.max(this.knownLastMsgMap[chatId] || 0, rtAt);
+
+            const idx = this.peers.findIndex((p) => p.uid === peerUid);
+            const metaPatch = {
+              _rtMetaAt: rtAt,
+              lastMessage: mData.lastMessage ?? '',
+              lastMessageSender: rtSender,
+              lastMessageReadBy: mData.lastMessageReadBy || {},
+              lastMessageDeliveredTo: rtDelivered,
+              lastMessageTime: rtAt || null
+            };
+            if (idx >= 0) {
+              const existingAt = toMillis(this.peers[idx].lastMessageTime);
+              if (rtAt >= existingAt || mData._cleared) {
+                this.peers[idx] = { ...this.peers[idx], ...metaPatch };
+                this.renderSidebarPeers();
+              }
+            }
+            if (this.currentPeer?.uid === peerUid) {
+              const existingAt = toMillis(this.currentPeer.lastMessageTime);
+              if (rtAt >= existingAt || mData._cleared) {
+                this.currentPeer = { ...this.currentPeer, ...metaPatch };
+              }
+            }
+          });
+          this.peerUnsubs[peerUid] = () => { u1(); u2(); u3(); u4(); };
         }
       });
 
       this.chatInitialLoaded = true;
       this.peers = chatPeers.map((cp) => {
         const prev = this.peers.find((p) => p.uid === cp.uid);
-        return prev ? { ...prev, ...cp } : cp;
+        if (!prev) return cp;
+        const prevMetaAt = Number(prev._rtMetaAt || 0);
+        const fsAt = toMillis(cp.lastMessageTime);
+        if (prevMetaAt >= fsAt && prevMetaAt > 0) {
+          return {
+            ...prev,
+            ...cp,
+            _rtMetaAt: prevMetaAt,
+            lastMessage: prev.lastMessage,
+            lastMessageSender: prev.lastMessageSender,
+            lastMessageReadBy: prev.lastMessageReadBy,
+            lastMessageDeliveredTo: prev.lastMessageDeliveredTo,
+            lastMessageTime: prev.lastMessageTime
+          };
+        }
+        return { ...prev, ...cp };
       });
       this.renderSidebarPeers();
 
@@ -445,7 +526,7 @@ const chatEngine = {
         peer.lastMessage &&
         peer.lastMessageSender &&
         peer.lastMessageSender !== myUid &&
-        !(Array.isArray(peer.lastMessageReadBy) && peer.lastMessageReadBy.includes(myUid))
+        !hasUid(peer.lastMessageReadBy, myUid)
       );
       const unread = isCurrentlyOpen ? 0 : (this.chatUnreadMap[chatId] || (isIncomingUnread ? 1 : 0));
       const btn = document.createElement('button');
@@ -461,8 +542,8 @@ const chatEngine = {
           ? peer.lastSeen
           : (peer.lastSeen?.toDate ? peer.lastSeen.toDate().getTime() : 0);
         const isOnlineFresh = Boolean(peer.isOnline) && (lastMs === 0 || (Date.now() - lastMs < 150000));
-        const isRead = Array.isArray(peer.lastMessageReadBy) && peer.lastMessageReadBy.includes(peer.uid);
-        const isDelivered = isRead || isOnlineFresh || (Array.isArray(peer.lastMessageDeliveredTo) && peer.lastMessageDeliveredTo.includes(peer.uid));
+        const isRead = hasUid(peer.lastMessageReadBy, peer.uid);
+        const isDelivered = isRead || isOnlineFresh || hasUid(peer.lastMessageDeliveredTo, peer.uid);
         tickHtml = `<span class="msg-tick ${isRead ? 'read' : ''}">${isDelivered ? '✓✓' : '✓'}</span> `;
       }
       const previewStyle = peer.isTyping
@@ -612,12 +693,44 @@ const chatEngine = {
       orderBy('timestamp', 'asc')
     );
 
-    this.unsubMessages = onSnapshot(msgsQuery, (snap) => {
+    this._fsMessages = [];
+    this._rtMessages = [];
+    const mergeAndSync = () => {
+      if (this.currentChatId !== chatId) return;
+      const merged = [...(this._fsMessages || []), ...(this._rtMessages || [])].sort(
+        (a, b) => toMillis(a.timestamp || a.clientTime) - toMillis(b.timestamp || b.clientTime)
+      );
+      this.messages = merged;
+      if (merged.length > 0 && this.currentPeer) {
+        const last = merged[merged.length - 1];
+        const idx = this.peers.findIndex((p) => p.uid === this.currentPeer.uid);
+        this.currentPeer.lastMessageSender = last.senderId || this.currentPeer.lastMessageSender;
+        this.currentPeer.lastMessageReadBy = last.readBy || [];
+        if (idx >= 0) {
+          this.peers[idx].lastMessageSender = this.currentPeer.lastMessageSender;
+          this.peers[idx].lastMessageReadBy = this.currentPeer.lastMessageReadBy;
+        }
+      }
+      this.renderMessages();
+      this.renderSidebarPeers();
+      this.updatePinnedBanner();
+      this.markMessagesAsRead();
+    };
+
+    const unsubFs = onSnapshot(msgsQuery, (snap) => {
       if (this.currentChatId !== chatId) return;
       const list = [];
       snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
+      this._fsMessages = list;
+      mergeAndSync();
+    });
 
-      if (this.initialLoaded) {
+    let rtMsgsInit = false;
+    const unsubRt = rtdbOnValue(rtdbRef(rtdb, `rtMessages/${chatId}`), (snap) => {
+      if (this.currentChatId !== chatId) return;
+      const val = snap.val() || {};
+      const list = Object.entries(val).map(([id, m]) => ({ id, _isRtdb: true, ...m }));
+      if (rtMsgsInit) {
         const myUid = this.currentUser?.uid;
         list.forEach((m) => {
           if (!this.knownMsgIds.has(m.id) && m.senderId !== myUid && !m.deleted) {
@@ -625,38 +738,13 @@ const chatEngine = {
           }
         });
       }
-      this.knownMsgIds = new Set(list.map((m) => m.id));
-      this.initialLoaded = true;
-
-      this.messages = list;
-      if (list.length > 0 && this.currentPeer) {
-        const last = list[list.length - 1];
-        const idx = this.peers.findIndex((p) => p.uid === this.currentPeer.uid);
-        const actualReadBy = Array.isArray(last.readBy) ? last.readBy : [];
-        const cachedReadBy = Array.isArray(this.currentPeer.lastMessageReadBy) ? this.currentPeer.lastMessageReadBy : [];
-        const readByMismatch =
-          actualReadBy.length !== cachedReadBy.length ||
-          actualReadBy.some((u) => !cachedReadBy.includes(u));
-        const senderMismatch = Boolean(last.senderId && this.currentPeer.lastMessageSender !== last.senderId);
-
-        if (senderMismatch || readByMismatch) {
-          this.currentPeer.lastMessageSender = last.senderId || this.currentPeer.lastMessageSender;
-          this.currentPeer.lastMessageReadBy = [...actualReadBy];
-          if (idx >= 0) {
-            this.peers[idx].lastMessageSender = this.currentPeer.lastMessageSender;
-            this.peers[idx].lastMessageReadBy = [...actualReadBy];
-          }
-          updateDoc(doc(db, 'chats', chatId), {
-            lastMessageSender: this.currentPeer.lastMessageSender,
-            lastMessageReadBy: actualReadBy
-          }).catch(() => {});
-        }
-      }
-      this.renderMessages();
-      this.renderSidebarPeers();
-      this.updatePinnedBanner();
-      this.markMessagesAsRead();
+      list.forEach((m) => this.knownMsgIds.add(m.id));
+      rtMsgsInit = true;
+      this._rtMessages = list;
+      mergeAndSync();
     });
+
+    this.unsubMessages = () => { unsubFs(); unsubRt(); };
   },
 
   renderMessages() {
@@ -757,8 +845,8 @@ const chatEngine = {
           ? this.currentPeer.lastSeen
           : (this.currentPeer?.lastSeen?.toDate ? this.currentPeer.lastSeen.toDate().getTime() : 0);
         const isPeerOnlineFresh = Boolean(this.currentPeer?.isOnline) && (lastMs === 0 || (Date.now() - lastMs < 150000));
-        const isRead = !isPending && Boolean(peerUid && Array.isArray(msg.readBy) && msg.readBy.includes(peerUid));
-        const isDelivered = isRead || (!isPending && (isPeerOnlineFresh || Boolean(peerUid && Array.isArray(msg.deliveredTo) && msg.deliveredTo.includes(peerUid))));
+        const isRead = !isPending && hasUid(msg.readBy, peerUid);
+        const isDelivered = isRead || (!isPending && (isPeerOnlineFresh || hasUid(msg.deliveredTo, peerUid)));
         const tick = document.createElement('span');
         tick.className = `msg-tick ${isRead ? 'read' : ''}`;
         tick.textContent = isPending ? '🕒' : (isDelivered ? '✓✓' : '✓');
@@ -941,20 +1029,22 @@ const chatEngine = {
   markMessagesAsRead() {
     if (document.hidden || !document.hasFocus() || !this.currentChatId || !this.currentUser) return;
     const myUid = this.currentUser.uid;
-    let markedAny = false;
+    let markedRt = false;
     this.messages.forEach((msg) => {
-      if (msg.senderId !== myUid && (!Array.isArray(msg.readBy) || !msg.readBy.includes(myUid))) {
-        markedAny = true;
-        updateDoc(doc(db, 'chats', this.currentChatId, 'messages', msg.id), {
-          readBy: arrayUnion(myUid)
-        }).catch(() => {});
+      if (msg.senderId !== myUid && !hasUid(msg.readBy, myUid)) {
+        if (msg._isRtdb) {
+          markedRt = true;
+          rtdbUpdate(rtdbRef(rtdb, `rtMessages/${this.currentChatId}/${msg.id}/readBy`), {
+            [myUid]: true
+          }).catch(() => {});
+        }
       }
     });
     const chatObj = this.peers.find((p) => (p.chatId || getChatId(myUid, p.uid)) === this.currentChatId);
-    const needParentSync = chatObj && !(Array.isArray(chatObj.lastMessageReadBy) && chatObj.lastMessageReadBy.includes(myUid));
-    if (markedAny || needParentSync) {
-      updateDoc(doc(db, 'chats', this.currentChatId), {
-        lastMessageReadBy: arrayUnion(myUid)
+    const needParentSync = chatObj && !hasUid(chatObj.lastMessageReadBy, myUid);
+    if (markedRt || needParentSync) {
+      rtdbUpdate(rtdbRef(rtdb, `rtChatMeta/${this.currentChatId}/lastMessageReadBy`), {
+        [myUid]: true
       }).catch(() => {});
     }
   },
@@ -992,12 +1082,14 @@ const chatEngine = {
 
     if (this.editingMsgId) {
       const msgId = this.editingMsgId;
+      const existing = this.messages.find((m) => m.id === msgId);
       this.clearReplyOrEdit();
       try {
-        await updateDoc(doc(db, 'chats', chatId, 'messages', msgId), {
-          text,
-          edited: true
-        });
+        if (existing?._isRtdb) {
+          await rtdbUpdate(rtdbRef(rtdb, `rtMessages/${chatId}/${msgId}`), { text, edited: true });
+        } else {
+          await updateDoc(doc(db, 'chats', chatId, 'messages', msgId), { text, edited: true });
+        }
       } catch (err) {
         showToast(`Edit failed: ${err.message}`);
       }
@@ -1009,9 +1101,9 @@ const chatEngine = {
       senderName: this.currentUser.displayName || 'User',
       text,
       type: 'text',
-      timestamp: serverTimestamp(),
+      timestamp: rtdbServerTimestamp(),
       clientTime: Date.now(),
-      readBy: [myUid],
+      readBy: { [myUid]: true },
       reactions: {},
       pinned: false,
       deleted: false,
@@ -1029,18 +1121,15 @@ const chatEngine = {
 
     try {
       const box = document.getElementById('messages-container');
-      await Promise.race([
-        Promise.all([
-          addDoc(collection(db, 'chats', chatId, 'messages'), payload),
-          setDoc(doc(db, 'chats', chatId), {
-            lastMessage: text,
-            lastMessageSender: myUid,
-            lastMessageReadBy: [myUid],
-            lastMessageDeliveredTo: [],
-            lastMessageTime: serverTimestamp()
-          }, { merge: true })
-        ]),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('Network timeout — check connection')), 12000))
+      await Promise.all([
+        rtdbPush(rtdbRef(rtdb, `rtMessages/${chatId}`), payload),
+        rtdbSet(rtdbRef(rtdb, `rtChatMeta/${chatId}`), {
+          lastMessage: text,
+          lastMessageSender: myUid,
+          lastMessageReadBy: { [myUid]: true },
+          lastMessageDeliveredTo: {},
+          lastMessageTime: rtdbServerTimestamp()
+        })
       ]);
       if (box) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
       this.sendTyping(false);
@@ -1121,27 +1210,30 @@ const chatEngine = {
         const mediaType = file.type.startsWith('video/') ? 'video' : 'image';
         const myUid = this.currentUser.uid;
         const cleanCaption = String(captionText || '').trim();
-        await addDoc(collection(db, 'chats', this.currentChatId, 'messages'), {
-          senderId: myUid,
-          senderName: this.currentUser.displayName || 'User',
-          text: cleanCaption,
-          mediaUrl: url,
-          mediaType,
-          type: mediaType,
-          timestamp: serverTimestamp(),
-          readBy: [myUid],
-          reactions: {},
-          pinned: false,
-          deleted: false,
-          edited: false
-        });
-        await setDoc(doc(db, 'chats', this.currentChatId), {
-          lastMessage: cleanCaption || (mediaType === 'video' ? 'Sent a video' : 'Sent a photo'),
-          lastMessageSender: myUid,
-          lastMessageReadBy: [myUid],
-          lastMessageDeliveredTo: [],
-          lastMessageTime: serverTimestamp()
-        }, { merge: true });
+        await Promise.all([
+          rtdbPush(rtdbRef(rtdb, `rtMessages/${this.currentChatId}`), {
+            senderId: myUid,
+            senderName: this.currentUser.displayName || 'User',
+            text: cleanCaption,
+            mediaUrl: url,
+            mediaType,
+            type: mediaType,
+            timestamp: rtdbServerTimestamp(),
+            clientTime: Date.now(),
+            readBy: { [myUid]: true },
+            reactions: {},
+            pinned: false,
+            deleted: false,
+            edited: false
+          }),
+          rtdbSet(rtdbRef(rtdb, `rtChatMeta/${this.currentChatId}`), {
+            lastMessage: cleanCaption || (mediaType === 'video' ? 'Sent a video' : 'Sent a photo'),
+            lastMessageSender: myUid,
+            lastMessageReadBy: { [myUid]: true },
+            lastMessageDeliveredTo: {},
+            lastMessageTime: rtdbServerTimestamp()
+          })
+        ]);
       } catch (err) {
         showToast(`Upload error: ${err.message}`);
       }
@@ -1170,27 +1262,37 @@ const chatEngine = {
     if (list.length === 0) delete reactions[emoji];
     else reactions[emoji] = list;
 
-    await updateDoc(doc(db, 'chats', this.currentChatId, 'messages', msgId), { reactions });
+    if (msg._isRtdb) {
+      await rtdbUpdate(rtdbRef(rtdb, `rtMessages/${this.currentChatId}/${msgId}`), { reactions });
+    } else {
+      await updateDoc(doc(db, 'chats', this.currentChatId, 'messages', msgId), { reactions });
+    }
   },
 
   async togglePin(msgId) {
     const msg = this.messages.find((m) => m.id === msgId);
     if (!msg || !this.currentChatId) return;
-    await updateDoc(doc(db, 'chats', this.currentChatId, 'messages', msgId), {
-      pinned: !msg.pinned
-    });
+    if (msg._isRtdb) {
+      await rtdbUpdate(rtdbRef(rtdb, `rtMessages/${this.currentChatId}/${msgId}`), {
+        pinned: !msg.pinned
+      });
+    } else {
+      await updateDoc(doc(db, 'chats', this.currentChatId, 'messages', msgId), {
+        pinned: !msg.pinned
+      });
+    }
     showToast(msg.pinned ? 'Message unpinned' : 'Message pinned');
   },
 
   async deleteMessage(msgId) {
     const msg = this.messages.find((m) => m.id === msgId);
     if (!msg || !this.currentChatId || msg.senderId !== this.currentUser?.uid) return;
-    await updateDoc(doc(db, 'chats', this.currentChatId, 'messages', msgId), {
-      deleted: true,
-      text: '',
-      mediaUrl: '',
-      pinned: false
-    });
+    const patch = { deleted: true, text: '', mediaUrl: '', pinned: false };
+    if (msg._isRtdb) {
+      await rtdbUpdate(rtdbRef(rtdb, `rtMessages/${this.currentChatId}/${msgId}`), patch);
+    } else {
+      await updateDoc(doc(db, 'chats', this.currentChatId, 'messages', msgId), patch);
+    }
   },
 
   startReply(msgId) {
@@ -1575,9 +1677,17 @@ const chatEngine = {
       this.toggleDrawer(false);
       if (!this.currentChatId) { showToast('Open a chat first.'); return; }
       try {
-        const snap = await getDocs(collection(db, 'chats', this.currentChatId, 'messages'));
-        await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
-        await setDoc(doc(db, 'chats', this.currentChatId), { lastMessage: '' }, { merge: true });
+        await Promise.all([
+          rtdbRemove(rtdbRef(rtdb, `rtMessages/${this.currentChatId}`)),
+          rtdbSet(rtdbRef(rtdb, `rtChatMeta/${this.currentChatId}`), {
+            lastMessage: '',
+            lastMessageSender: '',
+            lastMessageReadBy: {},
+            lastMessageDeliveredTo: {},
+            lastMessageTime: 0,
+            _cleared: true
+          })
+        ]);
         showToast('Chat cleared.');
       } catch (err) {
         showToast(`Clear failed: ${err.message}`);
