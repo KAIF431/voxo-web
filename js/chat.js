@@ -26,9 +26,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=50';
-import { cloudinaryConfig } from './firebase-config.js?v=50';
-import { customAuth, getChatId } from './auth.js?v=50';
+} from './firebase.js?v=51';
+import { cloudinaryConfig } from './firebase-config.js?v=51';
+import { customAuth, getChatId } from './auth.js?v=51';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -237,6 +237,9 @@ const chatEngine = {
           }).catch(() => {});
         }
 
+        if (rtSender && rtSender === me.uid) {
+          delete this.chatUnreadMap[chatId];
+        }
         if (rtMetaInit && rtAt > 0) {
           const prevAt = this.knownLastMsgMap[chatId] || 0;
           if (rtAt > prevAt && rtSender && rtSender !== me.uid) {
@@ -675,15 +678,17 @@ const chatEngine = {
     sorted.forEach((peer) => {
       const chatId = peer.chatId || getChatId(this.currentUser?.uid, peer.uid);
       const myUid = this.currentUser?.uid;
-      const isCurrentlyOpen = this.currentPeer?.uid === peer.uid && !document.hidden && document.hasFocus();
+      const isCurrentlyOpen = this.currentPeer?.uid === peer.uid && !document.hidden;
+      const isSentByMe = Boolean(peer.lastMessageSender && peer.lastMessageSender === myUid);
+      if (isSentByMe) delete this.chatUnreadMap[chatId];
       const isIncomingUnread = Boolean(
         !isCurrentlyOpen &&
+        !isSentByMe &&
         peer.lastMessage &&
         peer.lastMessageSender &&
-        peer.lastMessageSender !== myUid &&
         !hasUid(peer.lastMessageReadBy, myUid)
       );
-      const unread = isCurrentlyOpen ? 0 : (this.chatUnreadMap[chatId] || (isIncomingUnread ? 1 : 0));
+      const unread = (isCurrentlyOpen || isSentByMe) ? 0 : (this.chatUnreadMap[chatId] || (isIncomingUnread ? 1 : 0));
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `sidebar-chat-item ${this.currentPeer?.uid === peer.uid ? 'active' : ''}`;
@@ -1191,13 +1196,14 @@ const chatEngine = {
   },
 
   markMessagesAsRead() {
-    if (document.hidden || !document.hasFocus() || !this.currentChatId || !this.currentUser) return;
+    if (document.hidden || !this.currentChatId || !this.currentUser) return;
     const myUid = this.currentUser.uid;
     let markedRt = false;
     this.messages.forEach((msg) => {
       if (msg.senderId !== myUid && !hasUid(msg.readBy, myUid)) {
         if (msg._isRtdb) {
           markedRt = true;
+          msg.readBy = Array.isArray(msg.readBy) ? [...msg.readBy, myUid] : { ...(msg.readBy || {}), [myUid]: true };
           rtdbUpdate(rtdbRef(rtdb, `rtMessages/${this.currentChatId}/${msg.id}/readBy`), {
             [myUid]: true
           }).catch(() => {});
@@ -1207,9 +1213,21 @@ const chatEngine = {
     const chatObj = this.peers.find((p) => (p.chatId || getChatId(myUid, p.uid)) === this.currentChatId);
     const needParentSync = chatObj && !hasUid(chatObj.lastMessageReadBy, myUid);
     if (markedRt || needParentSync) {
+      delete this.chatUnreadMap[this.currentChatId];
+      if (chatObj) {
+        chatObj.lastMessageReadBy = Array.isArray(chatObj.lastMessageReadBy)
+          ? [...chatObj.lastMessageReadBy, myUid]
+          : { ...(chatObj.lastMessageReadBy || {}), [myUid]: true };
+      }
+      if (this.currentPeer) {
+        this.currentPeer.lastMessageReadBy = Array.isArray(this.currentPeer.lastMessageReadBy)
+          ? [...this.currentPeer.lastMessageReadBy, myUid]
+          : { ...(this.currentPeer.lastMessageReadBy || {}), [myUid]: true };
+      }
       rtdbUpdate(rtdbRef(rtdb, `rtChatMeta/${this.currentChatId}/lastMessageReadBy`), {
         [myUid]: true
       }).catch(() => {});
+      this.renderSidebarPeers();
     }
   },
 
