@@ -25,9 +25,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=47';
-import { cloudinaryConfig } from './firebase-config.js?v=47';
-import { customAuth, getChatId } from './auth.js?v=47';
+} from './firebase.js?v=48';
+import { cloudinaryConfig } from './firebase-config.js?v=48';
+import { customAuth, getChatId } from './auth.js?v=48';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -108,6 +108,7 @@ const chatEngine = {
 
   onUserSignedIn(user) {
     this.currentUser = user;
+    this._peersLoaded = false;
     this.sidebarSearch = '';
     const sInput = document.getElementById('sidebar-search-input');
     if (sInput) sInput.value = '';
@@ -322,6 +323,7 @@ const chatEngine = {
       });
 
       this.chatInitialLoaded = true;
+      this._peersLoaded = true;
       this.peers = chatPeers.map((cp) => {
         const prev = this.peers.find((p) => p.uid === cp.uid);
         if (!prev) return cp;
@@ -513,7 +515,9 @@ const chatEngine = {
       });
 
     if (sorted.length === 0) {
-      list.innerHTML = '<p class="empty-state">No chats found</p>';
+      list.innerHTML = this._peersLoaded
+        ? '<p class="empty-state">No chats found</p>'
+        : '<p class="empty-state">Loading chats...</p>';
       return;
     }
 
@@ -695,6 +699,8 @@ const chatEngine = {
 
     this._fsMessages = [];
     this._rtMessages = [];
+    this._fsLoaded = false;
+    this._rtLoaded = false;
     const mergeAndSync = () => {
       if (this.currentChatId !== chatId) return;
       const merged = [...(this._fsMessages || []), ...(this._rtMessages || [])].sort(
@@ -712,6 +718,9 @@ const chatEngine = {
         }
       }
       this.renderMessages();
+      if (this._fsLoaded && this._rtLoaded) {
+        this.firstRenderForChat = false;
+      }
       this.renderSidebarPeers();
       this.updatePinnedBanner();
       this.markMessagesAsRead();
@@ -722,6 +731,7 @@ const chatEngine = {
       const list = [];
       snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
       this._fsMessages = list;
+      this._fsLoaded = true;
       mergeAndSync();
     });
 
@@ -741,6 +751,7 @@ const chatEngine = {
       list.forEach((m) => this.knownMsgIds.add(m.id));
       rtMsgsInit = true;
       this._rtMessages = list;
+      this._rtLoaded = true;
       mergeAndSync();
     });
 
@@ -758,7 +769,6 @@ const chatEngine = {
     }
 
     const wasNearBottom = this.firstRenderForChat || (container.scrollHeight - container.scrollTop - container.clientHeight < 140);
-    this.firstRenderForChat = false;
     const myUid = this.currentUser?.uid;
     listEl.innerHTML = '';
 
@@ -900,6 +910,9 @@ const chatEngine = {
 
     if (wasNearBottom) {
       container.scrollTop = container.scrollHeight;
+      requestAnimationFrame(() => {
+        container.scrollTop = container.scrollHeight;
+      });
     }
   },
 
