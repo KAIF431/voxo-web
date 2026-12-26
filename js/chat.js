@@ -26,9 +26,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=49';
-import { cloudinaryConfig } from './firebase-config.js?v=49';
-import { customAuth, getChatId } from './auth.js?v=49';
+} from './firebase.js?v=50';
+import { cloudinaryConfig } from './firebase-config.js?v=50';
+import { customAuth, getChatId } from './auth.js?v=50';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -409,6 +409,7 @@ const chatEngine = {
 
     this._fsReqs = [];
     this._rtReqs = [];
+    this._rtSentReqs = [];
     let rtReqInit = false;
     const knownReqIds = new Set();
 
@@ -417,7 +418,7 @@ const chatEngine = {
       [...(this._fsReqs || []), ...(this._rtReqs || [])].forEach((r) => {
         if (!byId.has(r.id)) byId.set(r.id, r);
       });
-      this.renderChatRequests(Array.from(byId.values()));
+      this.renderChatRequests(Array.from(byId.values()), this._rtSentReqs || []);
     };
 
     const reqQ = query(
@@ -444,6 +445,7 @@ const chatEngine = {
       if (rtReqInit) {
         incoming.forEach((r) => {
           if (!knownReqIds.has(r.id)) {
+            showToast(`New chat request from ${r.fromUsername || 'someone'}!`);
             this.playNotifSound();
             this.showSystemNotification('Voxo — Chat Request', {
               body: `${r.fromUsername || 'Someone'} wants to chat with you`,
@@ -460,14 +462,22 @@ const chatEngine = {
       syncReqs();
     });
 
-    this.unsubRequests = () => { uFs(); uRt(); };
+    const uSent = rtdbOnValue(rtdbRef(rtdb, `rtSentRequests/${me.uid}`), (snap) => {
+      const val = snap.val() || {};
+      this._rtSentReqs = Object.entries(val)
+        .filter(([, data]) => data && data.status === 'pending')
+        .map(([id, data]) => ({ id, ...data }));
+      syncReqs();
+    });
+
+    this.unsubRequests = () => { uFs(); uRt(); uSent(); };
   },
 
-  renderChatRequests(requests) {
+  renderChatRequests(requests, sentRequests = []) {
     const box = document.getElementById('sidebar-requests');
     if (!box) return;
     box.innerHTML = '';
-    box.classList.toggle('hidden', requests.length === 0);
+    box.classList.toggle('hidden', requests.length === 0 && sentRequests.length === 0);
     requests.forEach((req) => {
       const card = document.createElement('div');
       card.className = 'req-card';
@@ -485,6 +495,32 @@ const chatEngine = {
       card.querySelector('.btn-decline').onclick = () => this.declineChatRequest(req);
       box.appendChild(card);
     });
+    sentRequests.forEach((req) => {
+      const card = document.createElement('div');
+      card.className = 'req-card';
+      card.innerHTML = `
+        <div class="req-info">
+          <span class="req-name">${escapeHtml(req.toUsername || 'User')}</span>
+          <span class="req-sub">Request sent · Waiting approval</span>
+        </div>
+        <div class="req-actions">
+          <button type="button" class="btn-decline">Cancel</button>
+        </div>
+      `;
+      card.querySelector('.btn-decline').onclick = () => this.cancelSentRequest(req);
+      box.appendChild(card);
+    });
+  },
+
+  async cancelSentRequest(req) {
+    const me = this.currentUser;
+    if (!me || !req?.toUid) return;
+    const chatId = getChatId(me.uid, req.toUid);
+    await Promise.all([
+      rtdbRemove(rtdbRef(rtdb, `rtRequests/${req.toUid}/${chatId}`)),
+      rtdbRemove(rtdbRef(rtdb, `rtSentRequests/${me.uid}/${chatId}`))
+    ]);
+    showToast('Request cancelled.');
   },
 
   async acceptChatRequest(req) {
@@ -504,7 +540,8 @@ const chatEngine = {
         createdAt: now
       }),
       rtdbRemove(rtdbRef(rtdb, `rtRequests/${me.uid}/${chatId}`)),
-      rtdbRemove(rtdbRef(rtdb, `rtRequests/${me.uid}/${req.id}`))
+      rtdbRemove(rtdbRef(rtdb, `rtRequests/${me.uid}/${req.id}`)),
+      rtdbRemove(rtdbRef(rtdb, `rtSentRequests/${req.fromUid}/${chatId}`))
     ]);
     // Best-effort Firestore sync (non-blocking)
     setDoc(doc(db, 'chats', chatId), {
@@ -527,7 +564,8 @@ const chatEngine = {
       const chatId = getChatId(req.fromUid, me.uid);
       await Promise.all([
         rtdbRemove(rtdbRef(rtdb, `rtRequests/${me.uid}/${chatId}`)),
-        rtdbRemove(rtdbRef(rtdb, `rtRequests/${me.uid}/${req.id}`))
+        rtdbRemove(rtdbRef(rtdb, `rtRequests/${me.uid}/${req.id}`)),
+        rtdbRemove(rtdbRef(rtdb, `rtSentRequests/${req.fromUid}/${chatId}`))
       ]);
     }
     deleteDoc(doc(db, 'chatRequests', req.id)).catch(() => {});
@@ -592,14 +630,18 @@ const chatEngine = {
     }
 
     // Send new chat request via RTDB (instant, zero Firestore write quota)
-    await rtdbSet(rtdbRef(rtdb, `rtRequests/${data.uid}/${chatId}`), {
+    const reqPayload = {
       fromUid: me.uid,
       fromUsername: me.displayName || 'User',
       toUid: data.uid,
       toUsername: data.username || rawUsername,
       status: 'pending',
       createdAt: Date.now()
-    });
+    };
+    await Promise.all([
+      rtdbSet(rtdbRef(rtdb, `rtRequests/${data.uid}/${chatId}`), reqPayload),
+      rtdbSet(rtdbRef(rtdb, `rtSentRequests/${me.uid}/${chatId}`), reqPayload)
+    ]);
     document.getElementById('new-chat-modal')?.close();
     document.getElementById('partner-username-input').value = '';
     showToast(`Chat request sent to ${data.username || rawUsername}!`);

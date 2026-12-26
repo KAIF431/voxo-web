@@ -35,6 +35,15 @@
         }
       }
     },
+    "rtSentRequests": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$chatId": {
+          ".read": "auth != null && $chatId.contains(auth.uid)",
+          ".write": "auth != null && $chatId.contains(auth.uid)"
+        }
+      }
+    },
     "rtChats": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
