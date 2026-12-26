@@ -42,7 +42,7 @@ import {
   onDisconnect as rtdbOnDisconnect,
   serverTimestamp as rtdbServerTimestamp
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
-import { firebaseConfig } from './firebase-config.js?v=51';
+import { firebaseConfig } from './firebase-config.js?v=52';
 
 // One-time cleanup of any stuck Firestore IndexedDB queue from v41 or earlier
 try {

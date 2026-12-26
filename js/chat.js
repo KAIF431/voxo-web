@@ -2,6 +2,7 @@
 import {
   auth,
   db,
+  updateProfile,
   rtdb,
   rtdbRef,
   rtdbGet,
@@ -26,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=51';
-import { cloudinaryConfig } from './firebase-config.js?v=51';
-import { customAuth, getChatId } from './auth.js?v=51';
+} from './firebase.js?v=52';
+import { cloudinaryConfig } from './firebase-config.js?v=52';
+import { customAuth, getChatId } from './auth.js?v=52';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -123,9 +124,27 @@ const chatEngine = {
     if (myNameEl) myNameEl.textContent = myName;
     if (myAvatarEl) myAvatarEl.textContent = myName.charAt(0).toUpperCase();
 
+    this.peerAliases = {};
     this.listenPeers();
+    this.listenPeerAliases();
     this.listenChatRequests();
     this.listenSelfSecurity();
+  },
+
+  getPeerName(peer) {
+    if (!peer) return 'Partner';
+    return (this.peerAliases && this.peerAliases[peer.uid]) || peer.displayName || peer.username || 'Partner';
+  },
+
+  listenPeerAliases() {
+    if (this.unsubAliases) this.unsubAliases();
+    const me = this.currentUser;
+    if (!me) return;
+    this.unsubAliases = rtdbOnValue(rtdbRef(rtdb, `rtAliases/${me.uid}`), (snap) => {
+      this.peerAliases = snap.val() || {};
+      this.renderSidebarPeers();
+      if (this.currentPeer) this.updatePeerHeader(this.currentPeer);
+    });
   },
 
   listenSelfSecurity() {
@@ -160,6 +179,7 @@ const chatEngine = {
 
   cleanupListeners() {
     if (this.unsubUsers) { this.unsubUsers(); this.unsubUsers = null; }
+    if (this.unsubAliases) { this.unsubAliases(); this.unsubAliases = null; }
     if (this.unsubRequests) { this.unsubRequests(); this.unsubRequests = null; }
     if (this.unsubSelf) { this.unsubSelf(); this.unsubSelf = null; }
     if (this.unsubChat) { this.unsubChat(); this.unsubChat = null; }
@@ -195,6 +215,9 @@ const chatEngine = {
           this.peers[idx] = { ...this.peers[idx], ...profileOnly };
         }
         this.renderSidebarPeers();
+      if (this._rtSentReqs?.length) {
+        this.renderChatRequests(this._lastIncomingReqs || [], this._rtSentReqs);
+      }
         if (this.currentPeer?.uid === peerUid) {
           const { isOnline: _igO, lastSeen: _igL, ...profileOnly } = uData;
           this.currentPeer = { ...this.currentPeer, ...profileOnly };
@@ -210,6 +233,9 @@ const chatEngine = {
         const idx = this.peers.findIndex((p) => p.uid === peerUid);
         if (idx >= 0) this.peers[idx] = { ...this.peers[idx], ...patch };
         this.renderSidebarPeers();
+      if (this._rtSentReqs?.length) {
+        this.renderChatRequests(this._lastIncomingReqs || [], this._rtSentReqs);
+      }
         if (this.currentPeer?.uid === peerUid) {
           this.currentPeer = { ...this.currentPeer, ...patch };
           this.updatePeerHeader(this.currentPeer);
@@ -222,6 +248,9 @@ const chatEngine = {
         const idx = this.peers.findIndex((p) => p.uid === peerUid);
         if (idx >= 0) this.peers[idx].isTyping = isTyping2;
         this.renderSidebarPeers();
+      if (this._rtSentReqs?.length) {
+        this.renderChatRequests(this._lastIncomingReqs || [], this._rtSentReqs);
+      }
       });
       let rtMetaInit = false;
       const u4 = rtdbOnValue(rtdbRef(rtdb, `rtChatMeta/${chatId}`), (mSnap) => {
@@ -272,6 +301,9 @@ const chatEngine = {
           if (rtAt >= existingAt || mData._cleared) {
             this.peers[idx] = { ...this.peers[idx], ...metaPatch };
             this.renderSidebarPeers();
+      if (this._rtSentReqs?.length) {
+        this.renderChatRequests(this._lastIncomingReqs || [], this._rtSentReqs);
+      }
           }
         }
         if (this.currentPeer?.uid === peerUid) {
@@ -281,7 +313,18 @@ const chatEngine = {
           }
         }
       });
-      this.peerUnsubs[peerUid] = () => { u1(); u2(); u3(); u4(); };
+      const u5 = rtdbOnValue(rtdbRef(rtdb, `rtProfiles/${peerUid}`), (profSnap) => {
+        const prof = profSnap.val();
+        if (!prof?.displayName) return;
+        const idx = this.peers.findIndex((p) => p.uid === peerUid);
+        if (idx >= 0) this.peers[idx].displayName = prof.displayName;
+        this.renderSidebarPeers();
+        if (this.currentPeer?.uid === peerUid) {
+          this.currentPeer.displayName = prof.displayName;
+          this.updatePeerHeader(this.currentPeer);
+        }
+      });
+      this.peerUnsubs[peerUid] = () => { u1(); u2(); u3(); u4(); u5(); };
     };
 
     const mergeAllPeers = () => {
@@ -313,6 +356,9 @@ const chatEngine = {
         return { ...prev, ...cp };
       });
       this.renderSidebarPeers();
+      if (this._rtSentReqs?.length) {
+        this.renderChatRequests(this._lastIncomingReqs || [], this._rtSentReqs);
+      }
 
       if (this.currentPeer) {
         const updated = this.peers.find((p) => p.uid === this.currentPeer.uid);
@@ -477,10 +523,20 @@ const chatEngine = {
   },
 
   renderChatRequests(requests, sentRequests = []) {
+    this._lastIncomingReqs = requests;
     const box = document.getElementById('sidebar-requests');
     if (!box) return;
+    const peerUids = new Set((this.peers || []).map((p) => p.uid));
+    const activeSent = sentRequests.filter((req) => {
+      if (req?.toUid && peerUids.has(req.toUid) && this.currentUser) {
+        const cid = getChatId(this.currentUser.uid, req.toUid);
+        rtdbRemove(rtdbRef(rtdb, `rtSentRequests/${this.currentUser.uid}/${cid}`)).catch(() => {});
+        return false;
+      }
+      return true;
+    });
     box.innerHTML = '';
-    box.classList.toggle('hidden', requests.length === 0 && sentRequests.length === 0);
+    box.classList.toggle('hidden', requests.length === 0 && activeSent.length === 0);
     requests.forEach((req) => {
       const card = document.createElement('div');
       card.className = 'req-card';
@@ -498,7 +554,7 @@ const chatEngine = {
       card.querySelector('.btn-decline').onclick = () => this.declineChatRequest(req);
       box.appendChild(card);
     });
-    sentRequests.forEach((req) => {
+    activeSent.forEach((req) => {
       const card = document.createElement('div');
       card.className = 'req-card';
       card.innerHTML = `
@@ -657,7 +713,8 @@ const chatEngine = {
     const q = (this.sidebarSearch || '').trim().toLowerCase();
     const sorted = [...this.peers]
       .filter((p) => {
-        return !q || (p.username || '').toLowerCase().includes(q) || (p.lastMessage || '').toLowerCase().includes(q);
+        const dName = this.getPeerName(p).toLowerCase();
+        return !q || dName.includes(q) || (p.username || '').toLowerCase().includes(q) || (p.lastMessage || '').toLowerCase().includes(q);
       })
       .sort((a, b) => {
         const getMs = (p) => {
@@ -709,11 +766,12 @@ const chatEngine = {
       const previewStyle = peer.isTyping
         ? 'color:var(--accent);font-weight:600;'
         : (unread > 0 ? 'color:var(--text-main);font-weight:600;' : '');
+      const displayName = this.getPeerName(peer);
       btn.innerHTML = `
-        <div class="avatar-sm">${escapeHtml((peer.username || 'V').charAt(0).toUpperCase())}</div>
+        <div class="avatar-sm">${escapeHtml(displayName.charAt(0).toUpperCase())}</div>
         <div class="sidebar-chat-meta">
           <div class="sidebar-chat-row">
-            <span class="sidebar-chat-name">${escapeHtml(peer.username || 'Partner')}</span>
+            <span class="sidebar-chat-name">${escapeHtml(displayName)}</span>
             <span class="sidebar-chat-time">${escapeHtml(timeStr)}</span>
           </div>
           <div class="sidebar-chat-row">
@@ -731,8 +789,9 @@ const chatEngine = {
     const nameEl = document.getElementById('peer-name');
     const avatarEl = document.getElementById('peer-avatar');
     const statusEl = document.getElementById('peer-status');
-    if (nameEl) nameEl.textContent = peer.username || 'Partner';
-    if (avatarEl) avatarEl.textContent = (peer.username || 'V').charAt(0).toUpperCase();
+    const displayName = this.getPeerName(peer);
+    if (nameEl) nameEl.textContent = displayName;
+    if (avatarEl) avatarEl.textContent = displayName.charAt(0).toUpperCase();
     if (statusEl) {
       const lastMs = typeof peer.lastSeen === 'number'
         ? peer.lastSeen
@@ -836,7 +895,7 @@ const chatEngine = {
       if (presBar && presLabel) {
         if (isTyping) {
           presBar.classList.remove('hidden');
-          presLabel.textContent = `${peer.username} is typing...`;
+          presLabel.textContent = `${this.getPeerName(peer)} is typing...`;
         } else {
           presBar.classList.add('hidden');
         }
@@ -878,6 +937,9 @@ const chatEngine = {
         this.firstRenderForChat = false;
       }
       this.renderSidebarPeers();
+      if (this._rtSentReqs?.length) {
+        this.renderChatRequests(this._lastIncomingReqs || [], this._rtSentReqs);
+      }
       this.updatePinnedBanner();
       this.markMessagesAsRead();
     };
@@ -1228,6 +1290,9 @@ const chatEngine = {
         [myUid]: true
       }).catch(() => {});
       this.renderSidebarPeers();
+      if (this._rtSentReqs?.length) {
+        this.renderChatRequests(this._lastIncomingReqs || [], this._rtSentReqs);
+      }
     }
   },
 
@@ -1839,6 +1904,9 @@ const chatEngine = {
     document.getElementById('sidebar-search-input')?.addEventListener('input', (e) => {
       this.sidebarSearch = e.target.value;
       this.renderSidebarPeers();
+      if (this._rtSentReqs?.length) {
+        this.renderChatRequests(this._lastIncomingReqs || [], this._rtSentReqs);
+      }
     });
 
     // Media Send Preview Modal actions
@@ -2016,7 +2084,11 @@ const chatEngine = {
         const target = btn.dataset.screen;
         if (target === 'pinned') this.openPinnedModal();
         if (target === 'search') document.getElementById('search-modal').showModal();
-        if (target === 'settings') document.getElementById('settings-modal').showModal();
+        if (target === 'settings') {
+          const dnInput = document.getElementById('display-name-input');
+          if (dnInput && this.currentUser) dnInput.value = this.currentUser.displayName || '';
+          document.getElementById('settings-modal').showModal();
+        }
       });
     });
 
@@ -2125,6 +2197,59 @@ const chatEngine = {
       } catch (err) {
         showToast(err.message);
       }
+    });
+
+    // Edit Own Display Name
+    document.getElementById('save-display-name-btn')?.addEventListener('click', async () => {
+      const input = document.getElementById('display-name-input');
+      const newName = (input?.value || '').trim();
+      if (newName.length < 2 || newName.length > 25) {
+        showToast('Name must be 2–25 characters.');
+        return;
+      }
+      const user = this.currentUser;
+      if (!user) return;
+      try {
+        await updateProfile(user, { displayName: newName });
+        await rtdbSet(rtdbRef(rtdb, `rtProfiles/${user.uid}`), { displayName: newName });
+        updateDoc(doc(db, 'users', user.uid), { username: newName }).catch(() => {});
+        const myNameEl = document.getElementById('my-name');
+        const myAvatarEl = document.getElementById('my-avatar');
+        if (myNameEl) myNameEl.textContent = newName;
+        if (myAvatarEl) myAvatarEl.textContent = newName.charAt(0).toUpperCase();
+        showToast('Your display name updated!');
+      } catch (err) {
+        showToast(`Failed: ${err.message}`);
+      }
+    });
+
+    // Rename Partner Contact (Private Local Alias)
+    document.getElementById('edit-peer-name-btn')?.addEventListener('click', () => {
+      if (!this.currentPeer) return;
+      const input = document.getElementById('rename-peer-input');
+      if (input) input.value = this.peerAliases?.[this.currentPeer.uid] || '';
+      document.getElementById('rename-peer-modal')?.showModal();
+      input?.focus();
+    });
+    document.getElementById('rename-peer-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!this.currentPeer || !this.currentUser) return;
+      const customName = (document.getElementById('rename-peer-input')?.value || '').trim();
+      const ref = rtdbRef(rtdb, `rtAliases/${this.currentUser.uid}/${this.currentPeer.uid}`);
+      if (customName) {
+        await rtdbSet(ref, customName);
+        showToast(`Renamed to ${customName}`);
+      } else {
+        await rtdbRemove(ref);
+        showToast('Reset to original name');
+      }
+      document.getElementById('rename-peer-modal')?.close();
+    });
+    document.getElementById('rename-peer-reset')?.addEventListener('click', async () => {
+      if (!this.currentPeer || !this.currentUser) return;
+      await rtdbRemove(rtdbRef(rtdb, `rtAliases/${this.currentUser.uid}/${this.currentPeer.uid}`));
+      document.getElementById('rename-peer-modal')?.close();
+      showToast('Reset to original name');
     });
 
     // Change Password

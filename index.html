@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css?v=51">
+  <link rel="stylesheet" href="./css/styles.css?v=52">
   <title>Voxo — Private Chat</title>
 </head>
 <body>
@@ -152,7 +152,15 @@
         <div class="chat-header-info" id="chat-header-info">
           <div class="avatar-sm" id="peer-avatar">V</div>
           <div class="peer-meta">
-            <span class="peer-name" id="peer-name">Partner</span>
+            <div style="display:flex;align-items:center;gap:4px;">
+              <span class="peer-name" id="peer-name">Partner</span>
+              <button type="button" class="btn-icon" id="edit-peer-name-btn" aria-label="Rename contact" title="Set custom nickname (only for you)" style="width:22px;height:22px;padding:2px;opacity:0.7;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="width:13px;height:13px;">
+                  <path d="M12 20h9"></path>
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                </svg>
+              </button>
+            </div>
             <span class="peer-status" id="peer-status">Offline</span>
           </div>
         </div>
@@ -307,6 +315,30 @@
       </div>
     </dialog>
 
+    <!-- Rename Contact Modal (Private Local Alias) -->
+    <dialog class="modal" id="rename-peer-modal" aria-labelledby="rename-peer-title">
+      <div class="modal-card">
+        <header class="modal-header">
+          <h2 id="rename-peer-title">Rename Contact (Private)</h2>
+          <button type="button" class="btn-icon modal-close-btn" data-close="rename-peer-modal" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </header>
+        <div class="modal-body">
+          <form id="rename-peer-form">
+            <div class="form-group">
+              <label for="rename-peer-input">Custom Name (only visible to you)</label>
+              <input type="text" id="rename-peer-input" maxlength="25" placeholder="Leave empty to use original name" autocomplete="off">
+            </div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;">
+              <button type="button" class="btn btn-secondary btn-sm" id="rename-peer-reset">Reset</button>
+              <button type="submit" class="btn btn-primary btn-sm">Save Name</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </dialog>
+
     <!-- Settings Modal -->
     <dialog class="modal" id="settings-modal" aria-labelledby="settings-title">
       <div class="modal-card">
@@ -317,6 +349,13 @@
           </button>
         </header>
         <div class="modal-body">
+          <section class="settings-section">
+            <h3>Your Display Name</h3>
+            <div style="display:flex;gap:6px;">
+              <input type="text" id="display-name-input" minlength="2" maxlength="25" placeholder="Enter your display name" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);">
+              <button type="button" class="btn btn-primary btn-sm" id="save-display-name-btn">Save</button>
+            </div>
+          </section>
           <section class="settings-section">
             <h3>Theme</h3>
             <div class="theme-options">
@@ -473,6 +512,6 @@
     <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=51"></script>
+  <script type="module" src="./js/app.js?v=52"></script>
 </body>
 </html>

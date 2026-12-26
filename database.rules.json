@@ -51,6 +51,18 @@
           ".write": "auth != null && (auth.uid === $uid || auth.uid === $peerUid)"
         }
       }
+    },
+    "rtAliases": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "rtProfiles": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid"
+      }
     }
   }
 }
