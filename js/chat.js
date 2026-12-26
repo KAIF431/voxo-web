@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=56';
-import { cloudinaryConfig } from './firebase-config.js?v=56';
-import { customAuth, getChatId } from './auth.js?v=56';
+} from './firebase.js?v=57';
+import { cloudinaryConfig } from './firebase-config.js?v=57';
+import { customAuth, getChatId } from './auth.js?v=57';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -604,7 +604,7 @@ const chatEngine = {
     requests.forEach((req) => {
       const card = document.createElement('div');
       card.className = 'req-card';
-      const reqLabel = req.fromLoginName && req.fromLoginName !== (req.fromUsername || '').toLowerCase()
+      const reqLabel = req.fromLoginName
         ? `${req.fromUsername || 'User'} (@${req.fromLoginName})`
         : (req.fromUsername || 'User');
       card.innerHTML = `
