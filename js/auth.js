@@ -19,7 +19,7 @@ import {
   setDoc,
   updateDoc,
   serverTimestamp
-} from './firebase.js?v=55';
+} from './firebase.js?v=56';
 
 const USERNAME_RE = /^[a-zA-Z0-9_]{3,20}$/;
 const STRONG_PASS_RE = /^(?=.*[A-Za-z])(?=.*\d).{8,50}$/;

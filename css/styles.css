@@ -1466,9 +1466,14 @@ dialog.modal.modal-full {
 
 .toast {
   position: fixed;
+  top: auto;
+  right: auto;
   bottom: 76px;
   left: 50%;
   transform: translateX(-50%);
+  margin: 0;
+  width: max-content;
+  max-width: calc(100vw - 32px);
   background: var(--bg-elevated);
   color: var(--text-main);
   border: 1px solid var(--border-color);

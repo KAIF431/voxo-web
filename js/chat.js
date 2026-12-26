@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=55';
-import { cloudinaryConfig } from './firebase-config.js?v=55';
-import { customAuth, getChatId } from './auth.js?v=55';
+} from './firebase.js?v=56';
+import { cloudinaryConfig } from './firebase-config.js?v=56';
+import { customAuth, getChatId } from './auth.js?v=56';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -147,10 +147,22 @@ const chatEngine = {
     if (myAvatarEl) myAvatarEl.textContent = myName.charAt(0).toUpperCase();
 
     this.peerAliases = {};
+    this._clearedAtMap = {};
     this.listenPeers();
     this.listenPeerAliases();
+    this.listenClearedChats();
     this.listenChatRequests();
     this.listenSelfSecurity();
+  },
+
+  listenClearedChats() {
+    if (this.unsubClearedAll) this.unsubClearedAll();
+    const me = this.currentUser;
+    if (!me) return;
+    this.unsubClearedAll = rtdbOnValue(rtdbRef(rtdb, `rtClearedAt/${me.uid}`), (snap) => {
+      this._clearedAtMap = snap.val() || {};
+      this.renderSidebarPeers();
+    });
   },
 
   getPeerName(peer) {
@@ -206,7 +218,9 @@ const chatEngine = {
     this.knownLastMsgMap = {};
     this.peerAliases = {};
     this.unreadCount = 0;
+    this.chatInitialLoaded = false;
     this._peersLoaded = false;
+    this._clearedAtMap = {};
     this.clearReplyOrEdit();
     this.cleanupListeners();
     document.querySelectorAll('dialog[open]').forEach((d) => d.close());
@@ -224,6 +238,7 @@ const chatEngine = {
   cleanupListeners() {
     if (this.unsubUsers) { this.unsubUsers(); this.unsubUsers = null; }
     if (this.unsubAliases) { this.unsubAliases(); this.unsubAliases = null; }
+    if (this.unsubClearedAll) { this.unsubClearedAll(); this.unsubClearedAll = null; }
     if (this.unsubRequests) { this.unsubRequests(); this.unsubRequests = null; }
     if (this.unsubSelf) { this.unsubSelf(); this.unsubSelf = null; }
     if (this.unsubChat) { this.unsubChat(); this.unsubChat = null; }
@@ -589,9 +604,12 @@ const chatEngine = {
     requests.forEach((req) => {
       const card = document.createElement('div');
       card.className = 'req-card';
+      const reqLabel = req.fromLoginName && req.fromLoginName !== (req.fromUsername || '').toLowerCase()
+        ? `${req.fromUsername || 'User'} (@${req.fromLoginName})`
+        : (req.fromUsername || 'User');
       card.innerHTML = `
         <div class="req-info">
-          <span class="req-name">${escapeHtml(req.fromUsername || 'User')}</span>
+          <span class="req-name">${escapeHtml(reqLabel)}</span>
           <span class="req-sub">wants to chat with you</span>
         </div>
         <div class="req-actions">
@@ -636,31 +654,25 @@ const chatEngine = {
     if (!me) return;
     const chatId = getChatId(req.fromUid, me.uid);
     const now = Date.now();
-    await Promise.all([
-      rtdbSet(rtdbRef(rtdb, `rtChats/${me.uid}/${req.fromUid}`), {
+    const updates = {
+      [`rtChats/${me.uid}/${req.fromUid}`]: {
         chatId,
         username: req.fromUsername || 'User',
         createdAt: now
-      }),
-      rtdbSet(rtdbRef(rtdb, `rtChats/${req.fromUid}/${me.uid}`), {
+      },
+      [`rtChats/${req.fromUid}/${me.uid}`]: {
         chatId,
         username: me.displayName || 'User',
         createdAt: now
-      }),
-      rtdbRemove(rtdbRef(rtdb, `rtRequests/${me.uid}/${chatId}`)),
-      rtdbRemove(rtdbRef(rtdb, `rtRequests/${me.uid}/${req.id}`)),
-      rtdbRemove(rtdbRef(rtdb, `rtSentRequests/${req.fromUid}/${chatId}`))
-    ]);
-    // Best-effort Firestore sync (non-blocking)
-    setDoc(doc(db, 'chats', chatId), {
-      participants: [req.fromUid, me.uid],
-      participantNames: {
-        [req.fromUid]: req.fromUsername || 'User',
-        [me.uid]: me.displayName || 'User'
       },
-      createdAt: serverTimestamp(),
-      typing: {}
-    }, { merge: true }).catch(() => {});
+      [`rtRequests/${me.uid}/${chatId}`]: null,
+      [`rtSentRequests/${req.fromUid}/${chatId}`]: null
+    };
+    if (req.id && req.id !== chatId) {
+      updates[`rtRequests/${me.uid}/${req.id}`] = null;
+    }
+    await rtdbUpdate(rtdbRef(rtdb), updates);
+    // Best-effort Firestore sync (non-blocking)
     deleteDoc(doc(db, 'chatRequests', req.id)).catch(() => {});
     showToast(`Accepted ${req.fromUsername}`);
     await this.openChatWith({ uid: req.fromUid, username: req.fromUsername });
@@ -748,7 +760,8 @@ const chatEngine = {
       // Send new chat request via RTDB (instant, zero Firestore write quota)
       const reqPayload = {
         fromUid: me.uid,
-        fromUsername: me.displayName || 'User',
+        fromUsername: me.displayName || myLoginName || 'User',
+        fromLoginName: myLoginName || '',
         toUid: data.uid,
         toUsername: data.username || rawUsername,
         status: 'pending',
@@ -800,10 +813,14 @@ const chatEngine = {
       const isCurrentlyOpen = this.currentPeer?.uid === peer.uid && !document.hidden;
       const isSentByMe = Boolean(peer.lastMessageSender && peer.lastMessageSender === myUid);
       if (isSentByMe) delete this.chatUnreadMap[chatId];
+      const clearedCutoff = Number(this._clearedAtMap?.[chatId] || 0);
+      const lastMsgAt = toMillis(peer.lastMessageTime);
+      const isClearedPreview = clearedCutoff > 0 && lastMsgAt > 0 && lastMsgAt <= clearedCutoff;
+      const effectiveLastMsg = isClearedPreview ? '' : peer.lastMessage;
       const isIncomingUnread = Boolean(
         !isCurrentlyOpen &&
         !isSentByMe &&
-        peer.lastMessage &&
+        effectiveLastMsg &&
         peer.lastMessageSender &&
         !hasUid(peer.lastMessageReadBy, myUid)
       );
@@ -813,10 +830,10 @@ const chatEngine = {
       btn.className = `sidebar-chat-item ${this.currentPeer?.uid === peer.uid ? 'active' : ''}`;
       const preview = peer.isTyping
         ? 'typing...'
-        : (peer.lastMessage ? peer.lastMessage : (peer.isOnline ? 'Online' : 'Say hello!'));
-      const timeStr = peer.lastMessageTime ? this.formatTime(peer.lastMessageTime) : '';
+        : (effectiveLastMsg ? effectiveLastMsg : (peer.isOnline ? 'Online' : 'Say hello!'));
+      const timeStr = (!isClearedPreview && peer.lastMessageTime) ? this.formatTime(peer.lastMessageTime) : '';
       let tickHtml = '';
-      if (!peer.isTyping && peer.lastMessage && peer.lastMessageSender === myUid) {
+      if (!peer.isTyping && effectiveLastMsg && peer.lastMessageSender === myUid) {
         const lastMs = typeof peer.lastSeen === 'number'
           ? peer.lastSeen
           : (peer.lastSeen?.toDate ? peer.lastSeen.toDate().getTime() : 0);
@@ -1085,7 +1102,7 @@ const chatEngine = {
         bubble.appendChild(quote);
       }
 
-      if (!msg.deleted && msg.mediaUrl) {
+      if (!msg.deleted && msg.mediaUrl && isAllowedMediaUrl(msg.mediaUrl)) {
         const mediaWrap = document.createElement('div');
         mediaWrap.className = 'msg-media';
         if (msg.mediaType === 'video') {
@@ -1395,12 +1412,16 @@ const chatEngine = {
     if (this.editingMsgId) {
       const msgId = this.editingMsgId;
       const existing = this.messages.find((m) => m.id === msgId);
+      const isLast = this.messages[this.messages.length - 1]?.id === msgId;
       this.clearReplyOrEdit();
       try {
         if (existing?._isRtdb) {
           await rtdbUpdate(rtdbRef(rtdb, `rtMessages/${chatId}/${msgId}`), { text, edited: true });
         } else {
           await updateDoc(doc(db, 'chats', chatId, 'messages', msgId), { text, edited: true });
+        }
+        if (isLast) {
+          rtdbUpdate(rtdbRef(rtdb, `rtChatMeta/${chatId}`), { lastMessage: text }).catch(() => {});
         }
       } catch (err) {
         showToast(`Edit failed: ${err.message}`);
@@ -2034,7 +2055,7 @@ const chatEngine = {
       if (!this.currentChatId || !this.currentUser) { showToast('Open a chat first.'); return; }
       if (!window.confirm('Clear this chat history on your account?')) return;
       try {
-        await rtdbSet(rtdbRef(rtdb, `rtClearedAt/${this.currentUser.uid}/${this.currentChatId}`), Date.now());
+        await rtdbSet(rtdbRef(rtdb, `rtClearedAt/${this.currentUser.uid}/${this.currentChatId}`), rtdbServerTimestamp());
         showToast('Chat cleared for you.');
       } catch (err) {
         showToast(`Clear failed: ${err.message}`);

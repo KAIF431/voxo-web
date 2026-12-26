@@ -18,14 +18,40 @@
       "$chatId": {
         ".read": "auth != null && $chatId.contains(auth.uid)",
         "$messageId": {
-          ".write": "auth != null && $chatId.contains(auth.uid) && ((!data.exists() && newData.child('senderId').val() === auth.uid) || (data.exists() && newData.exists() && data.child('senderId').val() === auth.uid && newData.child('senderId').val() === auth.uid) || (data.exists() && newData.exists() && data.child('senderId').val() !== auth.uid && newData.child('senderId').val() === data.child('senderId').val() && newData.child('text').val() === data.child('text').val() && newData.child('mediaUrl').val() === data.child('mediaUrl').val() && newData.child('deleted').val() === data.child('deleted').val()))"
+          ".write": "auth != null && $chatId.contains(auth.uid) && newData.exists() && newData.child('senderId').val() === auth.uid && (!data.exists() || data.child('senderId').val() === auth.uid)",
+          "readBy": {
+            "$who": {
+              ".write": "auth != null && $chatId.contains(auth.uid) && auth.uid === $who && data.parent().parent().exists()"
+            }
+          },
+          "deliveredTo": {
+            "$who": {
+              ".write": "auth != null && $chatId.contains(auth.uid) && auth.uid === $who && data.parent().parent().exists()"
+            }
+          },
+          "reactions": {
+            ".write": "auth != null && $chatId.contains(auth.uid) && data.parent().exists()"
+          },
+          "pinned": {
+            ".write": "auth != null && $chatId.contains(auth.uid) && data.parent().exists()"
+          }
         }
       }
     },
     "rtChatMeta": {
       "$chatId": {
         ".read": "auth != null && $chatId.contains(auth.uid)",
-        ".write": "auth != null && $chatId.contains(auth.uid)"
+        ".write": "auth != null && $chatId.contains(auth.uid) && newData.child('lastMessageSender').val() === auth.uid",
+        "lastMessageReadBy": {
+          "$who": {
+            ".write": "auth != null && $chatId.contains(auth.uid) && auth.uid === $who"
+          }
+        },
+        "lastMessageDeliveredTo": {
+          "$who": {
+            ".write": "auth != null && $chatId.contains(auth.uid) && auth.uid === $who"
+          }
+        }
       }
     },
     "rtClearedAt": {
@@ -41,7 +67,7 @@
         ".read": "auth != null && auth.uid === $uid",
         "$chatId": {
           ".read": "auth != null && $chatId.contains(auth.uid)",
-          ".write": "auth != null && $chatId.contains(auth.uid) && ((!newData.exists() && (auth.uid === $uid || data.child('fromUid').val() === auth.uid)) || (newData.exists() && newData.child('fromUid').val() === auth.uid && newData.child('toUid').val() === $uid))"
+          ".write": "auth != null && $chatId.contains(auth.uid) && ((!newData.exists() && (auth.uid === $uid || data.child('fromUid').val() === auth.uid)) || (newData.exists() && auth.uid !== $uid && newData.child('fromUid').val() === auth.uid && newData.child('toUid').val() === $uid && ($chatId === auth.uid + '_' + $uid || $chatId === $uid + '_' + $uid)))"
         }
       }
     },
@@ -57,7 +83,7 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         "$peerUid": {
-          ".write": "auth != null && (auth.uid === $uid || (auth.uid === $peerUid && root.child('rtRequests').child($peerUid).child(newData.child('chatId').val()).exists()))"
+          ".write": "auth != null && (auth.uid === $uid || (auth.uid === $peerUid && root.child('rtRequests').child(auth.uid).child(newData.child('chatId').val()).child('fromUid').val() === $uid))"
         }
       }
     },
