@@ -30,7 +30,16 @@ import {
   serverTimestamp,
   arrayUnion
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { firebaseConfig } from './firebase-config.js?v=44';
+import {
+  getDatabase,
+  ref as rtdbRef,
+  set as rtdbSet,
+  update as rtdbUpdate,
+  onValue as rtdbOnValue,
+  onDisconnect as rtdbOnDisconnect,
+  serverTimestamp as rtdbServerTimestamp
+} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+import { firebaseConfig } from './firebase-config.js?v=45';
 
 // One-time cleanup of any stuck Firestore IndexedDB queue from v41 or earlier
 try {
@@ -53,11 +62,19 @@ setPersistence(auth, browserLocalPersistence).catch(() => {});
 const db = initializeFirestore(app, {
   experimentalForceLongPolling: true
 });
+const rtdb = getDatabase(app);
 
 export {
   app,
   auth,
   db,
+  rtdb,
+  rtdbRef,
+  rtdbSet,
+  rtdbUpdate,
+  rtdbOnValue,
+  rtdbOnDisconnect,
+  rtdbServerTimestamp,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,

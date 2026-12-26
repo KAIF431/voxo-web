@@ -2,6 +2,11 @@
 import {
   auth,
   db,
+  rtdb,
+  rtdbRef,
+  rtdbSet,
+  rtdbOnDisconnect,
+  rtdbServerTimestamp,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   updateProfile,
@@ -14,7 +19,7 @@ import {
   setDoc,
   updateDoc,
   serverTimestamp
-} from './firebase.js?v=44';
+} from './firebase.js?v=45';
 
 const USERNAME_RE = /^[a-zA-Z0-9_]{3,20}$/;
 const STRONG_PASS_RE = /^(?=.*[A-Za-z])(?=.*\d).{8,50}$/;
@@ -267,9 +272,16 @@ export const customAuth = {
   updateOnlineStatus: (isOnline) => {
     const user = auth.currentUser;
     if (!user) return;
-    updateDoc(doc(db, 'users', user.uid), {
+    const presRef = rtdbRef(rtdb, `presence/${user.uid}`);
+    if (isOnline) {
+      rtdbOnDisconnect(presRef).set({
+        isOnline: false,
+        lastSeen: rtdbServerTimestamp()
+      }).catch(() => {});
+    }
+    rtdbSet(presRef, {
       isOnline: Boolean(isOnline),
-      lastSeen: serverTimestamp()
+      lastSeen: rtdbServerTimestamp()
     }).catch(() => {});
   }
 };

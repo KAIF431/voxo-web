@@ -2,6 +2,11 @@
 import {
   auth,
   db,
+  rtdb,
+  rtdbRef,
+  rtdbUpdate,
+  rtdbOnValue,
+  rtdbOnDisconnect,
   collection,
   doc,
   getDoc,
@@ -16,9 +21,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=44';
-import { cloudinaryConfig } from './firebase-config.js?v=44';
-import { customAuth, getChatId } from './auth.js?v=44';
+} from './firebase.js?v=45';
+import { cloudinaryConfig } from './firebase-config.js?v=45';
+import { customAuth, getChatId } from './auth.js?v=45';
 
 const MAX_MEDIA_BYTES = 50 * 1024 * 1024; // Strict 50MB limit
 
@@ -209,17 +214,44 @@ const chatEngine = {
           isTyping
         });
         if (!this.peerUnsubs[peerUid]) {
-          this.peerUnsubs[peerUid] = onSnapshot(doc(db, 'users', peerUid), (uSnap) => {
+          const u1 = onSnapshot(doc(db, 'users', peerUid), (uSnap) => {
             if (!uSnap.exists()) return;
             const uData = uSnap.data();
             const idx = this.peers.findIndex((p) => p.uid === peerUid);
-            if (idx >= 0) this.peers[idx] = { ...this.peers[idx], ...uData };
+            if (idx >= 0) {
+              const { isOnline: _igO, lastSeen: _igL, ...profileOnly } = uData;
+              this.peers[idx] = { ...this.peers[idx], ...profileOnly };
+            }
             this.renderSidebarPeers();
             if (this.currentPeer?.uid === peerUid) {
-              this.currentPeer = { ...this.currentPeer, ...uData };
+              const { isOnline: _igO, lastSeen: _igL, ...profileOnly } = uData;
+              this.currentPeer = { ...this.currentPeer, ...profileOnly };
               this.updatePeerHeader(this.currentPeer);
             }
           });
+          const u2 = rtdbOnValue(rtdbRef(rtdb, `presence/${peerUid}`), (pSnap) => {
+            const pData = pSnap.val() || {};
+            const patch = {
+              isOnline: Boolean(pData.isOnline),
+              lastSeen: pData.lastSeen || 0
+            };
+            const idx = this.peers.findIndex((p) => p.uid === peerUid);
+            if (idx >= 0) this.peers[idx] = { ...this.peers[idx], ...patch };
+            this.renderSidebarPeers();
+            if (this.currentPeer?.uid === peerUid) {
+              this.currentPeer = { ...this.currentPeer, ...patch };
+              this.updatePeerHeader(this.currentPeer);
+            }
+          });
+          const u3 = rtdbOnValue(rtdbRef(rtdb, `chatSignals/${chatId}/${peerUid}`), (sSnap) => {
+            const sData = sSnap.val() || {};
+            const typingTs = Number(sData.typing || 0);
+            const isTyping = typingTs > 0 && (Date.now() - typingTs < 4500);
+            const idx = this.peers.findIndex((p) => p.uid === peerUid);
+            if (idx >= 0) this.peers[idx].isTyping = isTyping;
+            this.renderSidebarPeers();
+          });
+          this.peerUnsubs[peerUid] = () => { u1(); u2(); u3(); };
         }
       });
 
@@ -425,8 +457,10 @@ const chatEngine = {
       const timeStr = peer.lastMessageTime ? this.formatTime(peer.lastMessageTime) : '';
       let tickHtml = '';
       if (!peer.isTyping && peer.lastMessage && peer.lastMessageSender === myUid) {
-        const lastMs = peer.lastSeen?.toDate ? peer.lastSeen.toDate().getTime() : 0;
-        const isOnlineFresh = Boolean(peer.isOnline) && (lastMs === 0 || (Date.now() - lastMs < 40000));
+        const lastMs = typeof peer.lastSeen === 'number'
+          ? peer.lastSeen
+          : (peer.lastSeen?.toDate ? peer.lastSeen.toDate().getTime() : 0);
+        const isOnlineFresh = Boolean(peer.isOnline) && (lastMs === 0 || (Date.now() - lastMs < 150000));
         const isRead = Array.isArray(peer.lastMessageReadBy) && peer.lastMessageReadBy.includes(peer.uid);
         const isDelivered = isRead || isOnlineFresh || (Array.isArray(peer.lastMessageDeliveredTo) && peer.lastMessageDeliveredTo.includes(peer.uid));
         tickHtml = `<span class="msg-tick ${isRead ? 'read' : ''}">${isDelivered ? '✓✓' : '✓'}</span> `;
@@ -459,8 +493,10 @@ const chatEngine = {
     if (nameEl) nameEl.textContent = peer.username || 'Partner';
     if (avatarEl) avatarEl.textContent = (peer.username || 'V').charAt(0).toUpperCase();
     if (statusEl) {
-      const lastMs = peer.lastSeen?.toDate ? peer.lastSeen.toDate().getTime() : 0;
-      const isFresh = lastMs === 0 || (Date.now() - lastMs < 40000);
+      const lastMs = typeof peer.lastSeen === 'number'
+        ? peer.lastSeen
+        : (peer.lastSeen?.toDate ? peer.lastSeen.toDate().getTime() : 0);
+      const isFresh = lastMs === 0 || (Date.now() - lastMs < 150000);
       const isOnline = Boolean(peer.isOnline) && isFresh;
       if (isOnline) {
         statusEl.textContent = peer.isInThisChat ? 'Online • In this chat' : 'Online';
@@ -535,16 +571,15 @@ const chatEngine = {
       }
     }, 45000);
 
-    this.unsubChat = onSnapshot(chatRef, (snap) => {
+    this.unsubChat = rtdbOnValue(rtdbRef(rtdb, `chatSignals/${chatId}/${peer.uid}`), (snap) => {
       if (this.currentChatId !== chatId) return;
-      const data = snap.data();
+      const data = snap.val() || {};
       const presBar = document.getElementById('presence-bar');
       const presLabel = document.getElementById('presence-label');
-      if (!data) return;
-      const peerTypingTs = data.typing?.[peer.uid] || 0;
-      const isTyping = Date.now() - peerTypingTs < 4500;
-      const peerPresTs = data.presence?.[peer.uid] || 0;
-      const isHere = Date.now() - peerPresTs < 65000;
+      const peerTypingTs = Number(data.typing || 0);
+      const isTyping = peerTypingTs > 0 && (Date.now() - peerTypingTs < 4500);
+      const peerPresTs = Number(data.presence || 0);
+      const isHere = Boolean(data.inChat) && (peerPresTs === 0 || Date.now() - peerPresTs < 65000);
 
       if (this.currentPeer && this.currentPeer.uid === peer.uid) {
         this.currentPeer.isInThisChat = isHere;
@@ -712,8 +747,10 @@ const chatEngine = {
       if (isSent && !msg.deleted) {
         const peerUid = this.currentPeer?.uid;
         const isPending = !msg.timestamp;
-        const lastMs = this.currentPeer?.lastSeen?.toDate ? this.currentPeer.lastSeen.toDate().getTime() : 0;
-        const isPeerOnlineFresh = Boolean(this.currentPeer?.isOnline) && (lastMs === 0 || (Date.now() - lastMs < 40000));
+        const lastMs = typeof this.currentPeer?.lastSeen === 'number'
+          ? this.currentPeer.lastSeen
+          : (this.currentPeer?.lastSeen?.toDate ? this.currentPeer.lastSeen.toDate().getTime() : 0);
+        const isPeerOnlineFresh = Boolean(this.currentPeer?.isOnline) && (lastMs === 0 || (Date.now() - lastMs < 150000));
         const isRead = !isPending && Boolean(peerUid && Array.isArray(msg.readBy) && msg.readBy.includes(peerUid));
         const isDelivered = isRead || (!isPending && (isPeerOnlineFresh || Boolean(peerUid && Array.isArray(msg.deliveredTo) && msg.deliveredTo.includes(peerUid))));
         const tick = document.createElement('span');
@@ -1266,8 +1303,13 @@ const chatEngine = {
 
   sendPresence(isPresent) {
     if (!this.currentChatId || !this.currentUser) return;
-    updateDoc(doc(db, 'chats', this.currentChatId), {
-      [`presence.${this.currentUser.uid}`]: isPresent ? Date.now() : 0
+    const sigRef = rtdbRef(rtdb, `chatSignals/${this.currentChatId}/${this.currentUser.uid}`);
+    if (isPresent) {
+      rtdbOnDisconnect(sigRef).update({ inChat: false, presence: 0, typing: 0 }).catch(() => {});
+    }
+    rtdbUpdate(sigRef, {
+      inChat: Boolean(isPresent),
+      presence: isPresent ? Date.now() : 0
     }).catch(() => {});
   },
 
@@ -1298,8 +1340,8 @@ const chatEngine = {
     const now = Date.now();
     if (isTyping && this._lastTypingSent && (now - this._lastTypingSent < 2500)) return;
     this._lastTypingSent = isTyping ? now : 0;
-    updateDoc(doc(db, 'chats', this.currentChatId), {
-      [`typing.${this.currentUser.uid}`]: isTyping ? Date.now() : 0
+    rtdbUpdate(rtdbRef(rtdb, `chatSignals/${this.currentChatId}/${this.currentUser.uid}`), {
+      typing: isTyping ? now : 0
     }).catch(() => {});
   },
 
