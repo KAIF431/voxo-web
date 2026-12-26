@@ -21,9 +21,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=45';
-import { cloudinaryConfig } from './firebase-config.js?v=45';
-import { customAuth, getChatId } from './auth.js?v=45';
+} from './firebase.js?v=46';
+import { cloudinaryConfig } from './firebase-config.js?v=46';
+import { customAuth, getChatId } from './auth.js?v=46';
 
 const MAX_MEDIA_BYTES = 50 * 1024 * 1024; // Strict 50MB limit
 
@@ -548,19 +548,25 @@ const chatEngine = {
     }
 
     const chatRef = doc(db, 'chats', chatId);
-    const chatSnap = await getDoc(chatRef);
-    if (this.currentChatId !== chatId) return;
-    if (!chatSnap.exists()) {
-      await setDoc(chatRef, {
-        participants: [me.uid, peer.uid],
-        participantNames: {
-          [me.uid]: me.displayName || 'User',
-          [peer.uid]: peer.username || 'Partner'
-        },
-        createdAt: serverTimestamp(),
-        typing: {}
-      });
+    try {
+      const chatSnap = await getDoc(chatRef);
       if (this.currentChatId !== chatId) return;
+      if (!chatSnap.exists()) {
+        await setDoc(chatRef, {
+          participants: [me.uid, peer.uid],
+          participantNames: {
+            [me.uid]: me.displayName || 'User',
+            [peer.uid]: peer.username || 'Partner'
+          },
+          createdAt: serverTimestamp(),
+          typing: {}
+        });
+        if (this.currentChatId !== chatId) return;
+      }
+    } catch (err) {
+      if (this.currentChatId === chatId) {
+        showToast(`Chat load error: ${err.message}`);
+      }
     }
 
     this.sendPresence(true);
@@ -987,10 +993,14 @@ const chatEngine = {
     if (this.editingMsgId) {
       const msgId = this.editingMsgId;
       this.clearReplyOrEdit();
-      await updateDoc(doc(db, 'chats', chatId, 'messages', msgId), {
-        text,
-        edited: true
-      });
+      try {
+        await updateDoc(doc(db, 'chats', chatId, 'messages', msgId), {
+          text,
+          edited: true
+        });
+      } catch (err) {
+        showToast(`Edit failed: ${err.message}`);
+      }
       return;
     }
 
@@ -1564,10 +1574,14 @@ const chatEngine = {
     document.getElementById('clear-chat-btn')?.addEventListener('click', async () => {
       this.toggleDrawer(false);
       if (!this.currentChatId) { showToast('Open a chat first.'); return; }
-      const snap = await getDocs(collection(db, 'chats', this.currentChatId, 'messages'));
-      await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
-      await setDoc(doc(db, 'chats', this.currentChatId), { lastMessage: '' }, { merge: true });
-      showToast('Chat cleared.');
+      try {
+        const snap = await getDocs(collection(db, 'chats', this.currentChatId, 'messages'));
+        await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
+        await setDoc(doc(db, 'chats', this.currentChatId), { lastMessage: '' }, { merge: true });
+        showToast('Chat cleared.');
+      } catch (err) {
+        showToast(`Clear failed: ${err.message}`);
+      }
     });
 
     // Resizable sidebar on desktop
@@ -1701,16 +1715,6 @@ const chatEngine = {
       } else {
         showToast('Please allow notifications in browser site settings.');
       }
-    });
-
-    // Clear current chat
-    document.getElementById('clear-chat-btn')?.addEventListener('click', async () => {
-      this.toggleDrawer(false);
-      if (!this.currentChatId) { showToast('Open a chat first.'); return; }
-      const snap = await getDocs(collection(db, 'chats', this.currentChatId, 'messages'));
-      await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
-      await setDoc(doc(db, 'chats', this.currentChatId), { lastMessage: '' }, { merge: true });
-      showToast('Chat cleared.');
     });
 
     // Drawer items

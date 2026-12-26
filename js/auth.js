@@ -19,7 +19,7 @@ import {
   setDoc,
   updateDoc,
   serverTimestamp
-} from './firebase.js?v=45';
+} from './firebase.js?v=46';
 
 const USERNAME_RE = /^[a-zA-Z0-9_]{3,20}$/;
 const STRONG_PASS_RE = /^(?=.*[A-Za-z])(?=.*\d).{8,50}$/;
@@ -237,11 +237,15 @@ export const customAuth = {
   forceLogoutAllDevices: async () => {
     const user = auth.currentUser;
     if (!user) return;
-    await updateDoc(doc(db, 'users', user.uid), {
-      notBefore: Date.now() + 500,
-      isOnline: false,
-      lastSeen: serverTimestamp()
+    await Promise.race([
+      updateDoc(doc(db, 'users', user.uid), {
+        notBefore: Date.now() + 500
+      }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('Network timeout while revoking other devices.')), 4000))
+    ]).catch((err) => {
+      throw err;
     });
+    customAuth.updateOnlineStatus(false);
     localStorage.removeItem(SESSION_META_KEY);
     await fbSignOut(auth);
   },
@@ -259,13 +263,7 @@ export const customAuth = {
 
   signOut: async () => {
     localStorage.removeItem(SESSION_META_KEY);
-    const user = auth.currentUser;
-    if (user) {
-      await updateDoc(doc(db, 'users', user.uid), {
-        isOnline: false,
-        lastSeen: serverTimestamp()
-      }).catch(() => {});
-    }
+    customAuth.updateOnlineStatus(false);
     await fbSignOut(auth);
   },
 
