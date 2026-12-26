@@ -25,6 +25,23 @@
         ".read": "auth != null && $chatId.contains(auth.uid)",
         ".write": "auth != null && $chatId.contains(auth.uid)"
       }
+    },
+    "rtRequests": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$chatId": {
+          ".read": "auth != null && $chatId.contains(auth.uid)",
+          ".write": "auth != null && $chatId.contains(auth.uid)"
+        }
+      }
+    },
+    "rtChats": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$peerUid": {
+          ".write": "auth != null && (auth.uid === $uid || auth.uid === $peerUid)"
+        }
+      }
     }
   }
 }

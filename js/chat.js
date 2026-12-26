@@ -4,6 +4,7 @@ import {
   db,
   rtdb,
   rtdbRef,
+  rtdbGet,
   rtdbPush,
   rtdbSet,
   rtdbUpdate,
@@ -25,9 +26,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=48';
-import { cloudinaryConfig } from './firebase-config.js?v=48';
-import { customAuth, getChatId } from './auth.js?v=48';
+} from './firebase.js?v=49';
+import { cloudinaryConfig } from './firebase-config.js?v=49';
+import { customAuth, getChatId } from './auth.js?v=49';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -181,7 +182,145 @@ const chatEngine = {
     );
 
     this.peerUnsubs = this.peerUnsubs || {};
-    this.unsubUsers = onSnapshot(chatsQ, (snap) => {
+    this._fsPeers = [];
+    this._rtPeers = [];
+    const attachPeerListeners = (peerUid, chatId, fallbackName) => {
+      if (this.peerUnsubs[peerUid]) return;
+      const u1 = onSnapshot(doc(db, 'users', peerUid), (uSnap) => {
+        if (!uSnap.exists()) return;
+        const uData = uSnap.data();
+        const idx = this.peers.findIndex((p) => p.uid === peerUid);
+        if (idx >= 0) {
+          const { isOnline: _igO, lastSeen: _igL, ...profileOnly } = uData;
+          this.peers[idx] = { ...this.peers[idx], ...profileOnly };
+        }
+        this.renderSidebarPeers();
+        if (this.currentPeer?.uid === peerUid) {
+          const { isOnline: _igO, lastSeen: _igL, ...profileOnly } = uData;
+          this.currentPeer = { ...this.currentPeer, ...profileOnly };
+          this.updatePeerHeader(this.currentPeer);
+        }
+      });
+      const u2 = rtdbOnValue(rtdbRef(rtdb, `presence/${peerUid}`), (pSnap) => {
+        const pData = pSnap.val() || {};
+        const patch = {
+          isOnline: Boolean(pData.isOnline),
+          lastSeen: pData.lastSeen || 0
+        };
+        const idx = this.peers.findIndex((p) => p.uid === peerUid);
+        if (idx >= 0) this.peers[idx] = { ...this.peers[idx], ...patch };
+        this.renderSidebarPeers();
+        if (this.currentPeer?.uid === peerUid) {
+          this.currentPeer = { ...this.currentPeer, ...patch };
+          this.updatePeerHeader(this.currentPeer);
+        }
+      });
+      const u3 = rtdbOnValue(rtdbRef(rtdb, `chatSignals/${chatId}/${peerUid}`), (sSnap) => {
+        const sData = sSnap.val() || {};
+        const typingTs2 = Number(sData.typing || 0);
+        const isTyping2 = typingTs2 > 0 && (Date.now() - typingTs2 < 4500);
+        const idx = this.peers.findIndex((p) => p.uid === peerUid);
+        if (idx >= 0) this.peers[idx].isTyping = isTyping2;
+        this.renderSidebarPeers();
+      });
+      let rtMetaInit = false;
+      const u4 = rtdbOnValue(rtdbRef(rtdb, `rtChatMeta/${chatId}`), (mSnap) => {
+        const mData = mSnap.val();
+        if (!mData) { rtMetaInit = true; return; }
+        const rtAt = Number(mData.lastMessageTime || 0);
+        const rtSender = mData.lastMessageSender || '';
+        const rtDelivered = mData.lastMessageDeliveredTo || {};
+
+        if (rtSender && rtSender !== me.uid && !hasUid(rtDelivered, me.uid)) {
+          rtdbUpdate(rtdbRef(rtdb, `rtChatMeta/${chatId}/lastMessageDeliveredTo`), {
+            [me.uid]: true
+          }).catch(() => {});
+        }
+
+        if (rtMetaInit && rtAt > 0) {
+          const prevAt = this.knownLastMsgMap[chatId] || 0;
+          if (rtAt > prevAt && rtSender && rtSender !== me.uid) {
+            if (this.currentChatId !== chatId) {
+              this.chatUnreadMap[chatId] = (this.chatUnreadMap[chatId] || 0) + 1;
+            }
+            if (this.currentChatId !== chatId || document.hidden || !document.hasFocus()) {
+              this.notifyIncoming({
+                chatId,
+                senderName: fallbackName,
+                text: mData.lastMessage || 'New message'
+              }, true);
+            }
+          }
+        }
+        rtMetaInit = true;
+        if (rtAt > 0) this.knownLastMsgMap[chatId] = Math.max(this.knownLastMsgMap[chatId] || 0, rtAt);
+
+        const idx = this.peers.findIndex((p) => p.uid === peerUid);
+        const metaPatch = {
+          _rtMetaAt: rtAt,
+          lastMessage: mData.lastMessage ?? '',
+          lastMessageSender: rtSender,
+          lastMessageReadBy: mData.lastMessageReadBy || {},
+          lastMessageDeliveredTo: rtDelivered,
+          lastMessageTime: rtAt || null
+        };
+        if (idx >= 0) {
+          const existingAt = toMillis(this.peers[idx].lastMessageTime);
+          if (rtAt >= existingAt || mData._cleared) {
+            this.peers[idx] = { ...this.peers[idx], ...metaPatch };
+            this.renderSidebarPeers();
+          }
+        }
+        if (this.currentPeer?.uid === peerUid) {
+          const existingAt = toMillis(this.currentPeer.lastMessageTime);
+          if (rtAt >= existingAt || mData._cleared) {
+            this.currentPeer = { ...this.currentPeer, ...metaPatch };
+          }
+        }
+      });
+      this.peerUnsubs[peerUid] = () => { u1(); u2(); u3(); u4(); };
+    };
+
+    const mergeAllPeers = () => {
+      const byUid = new Map();
+      [...(this._fsPeers || []), ...(this._rtPeers || [])].forEach((cp) => {
+        if (!byUid.has(cp.uid)) byUid.set(cp.uid, cp);
+      });
+      const combined = Array.from(byUid.values());
+      combined.forEach((cp) => attachPeerListeners(cp.uid, cp.chatId, cp.username));
+      this.chatInitialLoaded = true;
+      this._peersLoaded = true;
+      this.peers = combined.map((cp) => {
+        const prev = this.peers.find((p) => p.uid === cp.uid);
+        if (!prev) return cp;
+        const prevMetaAt = Number(prev._rtMetaAt || 0);
+        const fsAt = toMillis(cp.lastMessageTime);
+        if (prevMetaAt >= fsAt && prevMetaAt > 0) {
+          return {
+            ...prev,
+            ...cp,
+            _rtMetaAt: prevMetaAt,
+            lastMessage: prev.lastMessage,
+            lastMessageSender: prev.lastMessageSender,
+            lastMessageReadBy: prev.lastMessageReadBy,
+            lastMessageDeliveredTo: prev.lastMessageDeliveredTo,
+            lastMessageTime: prev.lastMessageTime
+          };
+        }
+        return { ...prev, ...cp };
+      });
+      this.renderSidebarPeers();
+
+      if (this.currentPeer) {
+        const updated = this.peers.find((p) => p.uid === this.currentPeer.uid);
+        if (updated) {
+          this.currentPeer = updated;
+          this.updatePeerHeader(updated);
+        }
+      }
+    };
+
+    const unsubFsPeers = onSnapshot(chatsQ, (snap) => {
       const chatPeers = [];
       snap.forEach((d) => {
         const data = d.data();
@@ -193,7 +332,6 @@ const chatEngine = {
         const lastAt = data.lastMessageTime?.toDate ? data.lastMessageTime.toDate().getTime() : 0;
         const lastDelivered = Array.isArray(data.lastMessageDeliveredTo) ? data.lastMessageDeliveredTo : [];
 
-        // All-chats real-time notification when a new message arrives in ANY chat
         if (this.chatInitialLoaded && lastAt > 0) {
           const prevAt = this.knownLastMsgMap[chatId] || 0;
           if (lastAt > prevAt && lastSender && lastSender !== me.uid) {
@@ -225,134 +363,28 @@ const chatEngine = {
           lastMessageTime: data.lastMessageTime || null,
           isTyping
         });
-        if (!this.peerUnsubs[peerUid]) {
-          const u1 = onSnapshot(doc(db, 'users', peerUid), (uSnap) => {
-            if (!uSnap.exists()) return;
-            const uData = uSnap.data();
-            const idx = this.peers.findIndex((p) => p.uid === peerUid);
-            if (idx >= 0) {
-              const { isOnline: _igO, lastSeen: _igL, ...profileOnly } = uData;
-              this.peers[idx] = { ...this.peers[idx], ...profileOnly };
-            }
-            this.renderSidebarPeers();
-            if (this.currentPeer?.uid === peerUid) {
-              const { isOnline: _igO, lastSeen: _igL, ...profileOnly } = uData;
-              this.currentPeer = { ...this.currentPeer, ...profileOnly };
-              this.updatePeerHeader(this.currentPeer);
-            }
-          });
-          const u2 = rtdbOnValue(rtdbRef(rtdb, `presence/${peerUid}`), (pSnap) => {
-            const pData = pSnap.val() || {};
-            const patch = {
-              isOnline: Boolean(pData.isOnline),
-              lastSeen: pData.lastSeen || 0
-            };
-            const idx = this.peers.findIndex((p) => p.uid === peerUid);
-            if (idx >= 0) this.peers[idx] = { ...this.peers[idx], ...patch };
-            this.renderSidebarPeers();
-            if (this.currentPeer?.uid === peerUid) {
-              this.currentPeer = { ...this.currentPeer, ...patch };
-              this.updatePeerHeader(this.currentPeer);
-            }
-          });
-          const u3 = rtdbOnValue(rtdbRef(rtdb, `chatSignals/${chatId}/${peerUid}`), (sSnap) => {
-            const sData = sSnap.val() || {};
-            const typingTs2 = Number(sData.typing || 0);
-            const isTyping2 = typingTs2 > 0 && (Date.now() - typingTs2 < 4500);
-            const idx = this.peers.findIndex((p) => p.uid === peerUid);
-            if (idx >= 0) this.peers[idx].isTyping = isTyping2;
-            this.renderSidebarPeers();
-          });
-          let rtMetaInit = false;
-          const u4 = rtdbOnValue(rtdbRef(rtdb, `rtChatMeta/${chatId}`), (mSnap) => {
-            const mData = mSnap.val();
-            if (!mData) { rtMetaInit = true; return; }
-            const rtAt = Number(mData.lastMessageTime || 0);
-            const rtSender = mData.lastMessageSender || '';
-            const rtDelivered = mData.lastMessageDeliveredTo || {};
-
-            if (rtSender && rtSender !== me.uid && !hasUid(rtDelivered, me.uid)) {
-              rtdbUpdate(rtdbRef(rtdb, `rtChatMeta/${chatId}/lastMessageDeliveredTo`), {
-                [me.uid]: true
-              }).catch(() => {});
-            }
-
-            if (rtMetaInit && rtAt > 0) {
-              const prevAt = this.knownLastMsgMap[chatId] || 0;
-              if (rtAt > prevAt && rtSender && rtSender !== me.uid) {
-                if (this.currentChatId !== chatId) {
-                  this.chatUnreadMap[chatId] = (this.chatUnreadMap[chatId] || 0) + 1;
-                }
-                if (this.currentChatId !== chatId || document.hidden || !document.hasFocus()) {
-                  this.notifyIncoming({
-                    chatId,
-                    senderName: fallbackName,
-                    text: mData.lastMessage || 'New message'
-                  }, true);
-                }
-              }
-            }
-            rtMetaInit = true;
-            if (rtAt > 0) this.knownLastMsgMap[chatId] = Math.max(this.knownLastMsgMap[chatId] || 0, rtAt);
-
-            const idx = this.peers.findIndex((p) => p.uid === peerUid);
-            const metaPatch = {
-              _rtMetaAt: rtAt,
-              lastMessage: mData.lastMessage ?? '',
-              lastMessageSender: rtSender,
-              lastMessageReadBy: mData.lastMessageReadBy || {},
-              lastMessageDeliveredTo: rtDelivered,
-              lastMessageTime: rtAt || null
-            };
-            if (idx >= 0) {
-              const existingAt = toMillis(this.peers[idx].lastMessageTime);
-              if (rtAt >= existingAt || mData._cleared) {
-                this.peers[idx] = { ...this.peers[idx], ...metaPatch };
-                this.renderSidebarPeers();
-              }
-            }
-            if (this.currentPeer?.uid === peerUid) {
-              const existingAt = toMillis(this.currentPeer.lastMessageTime);
-              if (rtAt >= existingAt || mData._cleared) {
-                this.currentPeer = { ...this.currentPeer, ...metaPatch };
-              }
-            }
-          });
-          this.peerUnsubs[peerUid] = () => { u1(); u2(); u3(); u4(); };
-        }
       });
-
-      this.chatInitialLoaded = true;
-      this._peersLoaded = true;
-      this.peers = chatPeers.map((cp) => {
-        const prev = this.peers.find((p) => p.uid === cp.uid);
-        if (!prev) return cp;
-        const prevMetaAt = Number(prev._rtMetaAt || 0);
-        const fsAt = toMillis(cp.lastMessageTime);
-        if (prevMetaAt >= fsAt && prevMetaAt > 0) {
-          return {
-            ...prev,
-            ...cp,
-            _rtMetaAt: prevMetaAt,
-            lastMessage: prev.lastMessage,
-            lastMessageSender: prev.lastMessageSender,
-            lastMessageReadBy: prev.lastMessageReadBy,
-            lastMessageDeliveredTo: prev.lastMessageDeliveredTo,
-            lastMessageTime: prev.lastMessageTime
-          };
-        }
-        return { ...prev, ...cp };
-      });
-      this.renderSidebarPeers();
-
-      if (this.currentPeer) {
-        const updated = this.peers.find((p) => p.uid === this.currentPeer.uid);
-        if (updated) {
-          this.currentPeer = updated;
-          this.updatePeerHeader(updated);
-        }
-      }
+      this._fsPeers = chatPeers;
+      mergeAllPeers();
     });
+
+    const unsubRtPeers = rtdbOnValue(rtdbRef(rtdb, `rtChats/${me.uid}`), (snap) => {
+      const val = snap.val() || {};
+      this._rtPeers = Object.entries(val).map(([peerUid, info]) => ({
+        uid: peerUid,
+        chatId: info.chatId || getChatId(me.uid, peerUid),
+        username: info.username || 'Partner',
+        lastMessage: '',
+        lastMessageSender: '',
+        lastMessageReadBy: {},
+        lastMessageDeliveredTo: {},
+        lastMessageTime: info.createdAt || null,
+        isTyping: false
+      }));
+      mergeAllPeers();
+    });
+
+    this.unsubUsers = () => { unsubFsPeers(); unsubRtPeers(); };
   },
 
   closeChat() {
@@ -375,12 +407,24 @@ const chatEngine = {
     const me = this.currentUser;
     if (!me) return;
 
+    this._fsReqs = [];
+    this._rtReqs = [];
+    let rtReqInit = false;
+    const knownReqIds = new Set();
+
+    const syncReqs = () => {
+      const byId = new Map();
+      [...(this._fsReqs || []), ...(this._rtReqs || [])].forEach((r) => {
+        if (!byId.has(r.id)) byId.set(r.id, r);
+      });
+      this.renderChatRequests(Array.from(byId.values()));
+    };
+
     const reqQ = query(
       collection(db, 'chatRequests'),
       where('participants', 'array-contains', me.uid)
     );
-
-    this.unsubRequests = onSnapshot(reqQ, (snap) => {
+    const uFs = onSnapshot(reqQ, (snap) => {
       const incoming = [];
       snap.forEach((d) => {
         const data = d.data();
@@ -388,8 +432,35 @@ const chatEngine = {
           incoming.push({ id: d.id, ...data });
         }
       });
-      this.renderChatRequests(incoming);
+      this._fsReqs = incoming;
+      syncReqs();
     });
+
+    const uRt = rtdbOnValue(rtdbRef(rtdb, `rtRequests/${me.uid}`), (snap) => {
+      const val = snap.val() || {};
+      const incoming = Object.entries(val)
+        .filter(([, data]) => data && data.status === 'pending')
+        .map(([id, data]) => ({ id, _isRtdb: true, ...data }));
+      if (rtReqInit) {
+        incoming.forEach((r) => {
+          if (!knownReqIds.has(r.id)) {
+            this.playNotifSound();
+            this.showSystemNotification('Voxo — Chat Request', {
+              body: `${r.fromUsername || 'Someone'} wants to chat with you`,
+              icon: './icon-192.png',
+              badge: './favicon.png',
+              tag: `req-${r.id}`
+            });
+          }
+        });
+      }
+      incoming.forEach((r) => knownReqIds.add(r.id));
+      rtReqInit = true;
+      this._rtReqs = incoming;
+      syncReqs();
+    });
+
+    this.unsubRequests = () => { uFs(); uRt(); };
   },
 
   renderChatRequests(requests) {
@@ -420,7 +491,23 @@ const chatEngine = {
     const me = this.currentUser;
     if (!me) return;
     const chatId = getChatId(req.fromUid, me.uid);
-    await setDoc(doc(db, 'chats', chatId), {
+    const now = Date.now();
+    await Promise.all([
+      rtdbSet(rtdbRef(rtdb, `rtChats/${me.uid}/${req.fromUid}`), {
+        chatId,
+        username: req.fromUsername || 'User',
+        createdAt: now
+      }),
+      rtdbSet(rtdbRef(rtdb, `rtChats/${req.fromUid}/${me.uid}`), {
+        chatId,
+        username: me.displayName || 'User',
+        createdAt: now
+      }),
+      rtdbRemove(rtdbRef(rtdb, `rtRequests/${me.uid}/${chatId}`)),
+      rtdbRemove(rtdbRef(rtdb, `rtRequests/${me.uid}/${req.id}`))
+    ]);
+    // Best-effort Firestore sync (non-blocking)
+    setDoc(doc(db, 'chats', chatId), {
       participants: [req.fromUid, me.uid],
       participantNames: {
         [req.fromUid]: req.fromUsername || 'User',
@@ -428,14 +515,22 @@ const chatEngine = {
       },
       createdAt: serverTimestamp(),
       typing: {}
-    }, { merge: true });
-    await deleteDoc(doc(db, 'chatRequests', req.id));
+    }, { merge: true }).catch(() => {});
+    deleteDoc(doc(db, 'chatRequests', req.id)).catch(() => {});
     showToast(`Accepted ${req.fromUsername}`);
     await this.openChatWith({ uid: req.fromUid, username: req.fromUsername });
   },
 
   async declineChatRequest(req) {
-    await deleteDoc(doc(db, 'chatRequests', req.id));
+    const me = this.currentUser;
+    if (me) {
+      const chatId = getChatId(req.fromUid, me.uid);
+      await Promise.all([
+        rtdbRemove(rtdbRef(rtdb, `rtRequests/${me.uid}/${chatId}`)),
+        rtdbRemove(rtdbRef(rtdb, `rtRequests/${me.uid}/${req.id}`))
+      ]);
+    }
+    deleteDoc(doc(db, 'chatRequests', req.id)).catch(() => {});
     showToast('Request declined.');
   },
 
@@ -457,39 +552,53 @@ const chatEngine = {
     const data = snap.data();
     const chatId = getChatId(me.uid, data.uid);
 
-    // If chat already exists, open it directly
-    const existingChat = await getDoc(doc(db, 'chats', chatId));
-    if (existingChat.exists()) {
+    // If chat already exists in local list, RTDB, or Firestore, open it directly
+    const existingPeer = this.peers.find((p) => p.uid === data.uid);
+    if (existingPeer) {
+      document.getElementById('new-chat-modal')?.close();
+      document.getElementById('partner-username-input').value = '';
+      await this.openChatWith(existingPeer);
+      return;
+    }
+    const rtChatSnap = await rtdbGet(rtdbRef(rtdb, `rtChats/${me.uid}/${data.uid}`));
+    if (rtChatSnap.exists()) {
+      document.getElementById('new-chat-modal')?.close();
+      document.getElementById('partner-username-input').value = '';
+      await this.openChatWith({ uid: data.uid, username: data.username || rawUsername });
+      return;
+    }
+    const existingChat = await getDoc(doc(db, 'chats', chatId)).catch(() => null);
+    if (existingChat?.exists()) {
       document.getElementById('new-chat-modal')?.close();
       document.getElementById('partner-username-input').value = '';
       await this.openChatWith({ uid: data.uid, username: data.username || rawUsername });
       return;
     }
 
-    // Check if request already pending
-    const reqRef = doc(db, 'chatRequests', chatId);
-    const existingReq = await getDoc(reqRef);
-    if (existingReq.exists() && existingReq.data().status === 'pending') {
-      if (existingReq.data().toUid === me.uid) {
-        // Partner already sent us a request -> accept it automatically
-        await this.acceptChatRequest({ id: chatId, ...existingReq.data() });
-        document.getElementById('new-chat-modal')?.close();
-        document.getElementById('partner-username-input').value = '';
-        return;
-      }
+    // Check if partner already sent us a request in RTDB
+    const incomingSnap = await rtdbGet(rtdbRef(rtdb, `rtRequests/${me.uid}/${chatId}`));
+    if (incomingSnap.exists() && incomingSnap.val()?.status === 'pending') {
+      await this.acceptChatRequest({ id: chatId, ...incomingSnap.val() });
+      document.getElementById('new-chat-modal')?.close();
+      document.getElementById('partner-username-input').value = '';
+      return;
+    }
+
+    // Check if we already sent a pending request
+    const sentSnap = await rtdbGet(rtdbRef(rtdb, `rtRequests/${data.uid}/${chatId}`));
+    if (sentSnap.exists() && sentSnap.val()?.status === 'pending') {
       if (errEl) errEl.textContent = 'Request already sent. Waiting for approval.';
       return;
     }
 
-    // Send new chat request
-    await setDoc(reqRef, {
+    // Send new chat request via RTDB (instant, zero Firestore write quota)
+    await rtdbSet(rtdbRef(rtdb, `rtRequests/${data.uid}/${chatId}`), {
       fromUid: me.uid,
       fromUsername: me.displayName || 'User',
       toUid: data.uid,
       toUsername: data.username || rawUsername,
-      participants: [me.uid, data.uid],
       status: 'pending',
-      createdAt: serverTimestamp()
+      createdAt: Date.now()
     });
     document.getElementById('new-chat-modal')?.close();
     document.getElementById('partner-username-input').value = '';
