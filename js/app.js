@@ -1,7 +1,7 @@
 // Main App Entry Point for Voxo
-import { auth, onAuthStateChanged } from './firebase.js?v=57';
-import { customAuth } from './auth.js?v=57';
-import chatEngine from './chat.js?v=57';
+import { auth, onAuthStateChanged } from './firebase.js?v=58';
+import { customAuth } from './auth.js?v=58';
+import chatEngine from './chat.js?v=58';
 
 function applyTheme(mode) {
   let effective = mode;

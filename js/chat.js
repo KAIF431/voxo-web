@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=57';
-import { cloudinaryConfig } from './firebase-config.js?v=57';
-import { customAuth, getChatId } from './auth.js?v=57';
+} from './firebase.js?v=58';
+import { cloudinaryConfig } from './firebase-config.js?v=58';
+import { customAuth, getChatId } from './auth.js?v=58';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -2203,8 +2203,6 @@ const chatEngine = {
         if (target === 'pinned') this.openPinnedModal();
         if (target === 'search') document.getElementById('search-modal').showModal();
         if (target === 'settings') {
-          const dnInput = document.getElementById('display-name-input');
-          if (dnInput && this.currentUser) dnInput.value = this.currentUser.displayName || '';
           document.getElementById('settings-modal').showModal();
         }
       });
@@ -2314,40 +2312,6 @@ const chatEngine = {
         await customAuth.forceLogoutAllDevices();
       } catch (err) {
         showToast(err.message);
-      }
-    });
-
-    // Edit Own Display Name
-    document.getElementById('save-display-name-btn')?.addEventListener('click', async () => {
-      const input = document.getElementById('display-name-input');
-      const btn = document.getElementById('save-display-name-btn');
-      const statusEl = document.getElementById('display-name-status');
-      const newName = (input?.value || '').trim();
-      if (newName.length < 2 || newName.length > 25) {
-        if (statusEl) { statusEl.textContent = 'Name must be 2–25 characters.'; statusEl.style.color = '#ef4444'; }
-        showToast('Name must be 2–25 characters.');
-        return;
-      }
-      const user = this.currentUser;
-      if (!user) return;
-      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
-      if (statusEl) statusEl.textContent = '';
-      try {
-        await updateProfile(user, { displayName: newName });
-        await rtdbSet(rtdbRef(rtdb, `rtProfiles/${user.uid}`), { displayName: newName });
-        updateDoc(doc(db, 'users', user.uid), { username: newName }).catch(() => {});
-        const myNameEl = document.getElementById('my-name');
-        const myAvatarEl = document.getElementById('my-avatar');
-        if (myNameEl) myNameEl.textContent = newName;
-        if (myAvatarEl) myAvatarEl.textContent = newName.charAt(0).toUpperCase();
-        if (statusEl) { statusEl.textContent = 'Saved! Your display name is updated.'; statusEl.style.color = '#10b981'; }
-        if (btn) btn.textContent = 'Saved ✓';
-        setTimeout(() => { if (btn) { btn.disabled = false; btn.textContent = 'Save'; } }, 1800);
-        showToast('Your display name updated!');
-      } catch (err) {
-        if (statusEl) { statusEl.textContent = `Failed: ${err.message}`; statusEl.style.color = '#ef4444'; }
-        if (btn) { btn.disabled = false; btn.textContent = 'Save'; }
-        showToast(`Failed: ${err.message}`);
       }
     });
 
