@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css?v=54">
+  <link rel="stylesheet" href="./css/styles.css?v=55">
   <title>Voxo — Private Chat</title>
 </head>
 <body>
@@ -461,7 +461,6 @@
     <!-- Emoji Picker -->
     <div class="emoji-picker hidden" id="emoji-picker" role="dialog" aria-label="Emoji picker">
       <div class="emoji-picker-header">
-        <input type="search" id="emoji-search" placeholder="Search emoji..." aria-label="Search emoji">
         <div class="emoji-categories" role="tablist">
           <button type="button" role="tab" data-category="smileys" aria-selected="true">😀</button>
           <button type="button" role="tab" data-category="gestures" aria-selected="false">👍</button>
@@ -510,9 +509,9 @@
     </div>
 
     <!-- Toast -->
-    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+    <div class="toast hidden" id="toast" popover="manual" role="status" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=54"></script>
+  <script type="module" src="./js/app.js?v=55"></script>
 </body>
 </html>

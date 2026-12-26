@@ -21,6 +21,7 @@
 }
 
 [data-theme="light"] {
+  --accent: #0f766e;
   --bg-outer: #e2e8f0;
   --bg-main: #f1f5f9;
   --bg-card: #ffffff;

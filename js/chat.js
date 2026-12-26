@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=54';
-import { cloudinaryConfig } from './firebase-config.js?v=54';
-import { customAuth, getChatId } from './auth.js?v=54';
+} from './firebase.js?v=55';
+import { cloudinaryConfig } from './firebase-config.js?v=55';
+import { customAuth, getChatId } from './auth.js?v=55';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -59,18 +59,34 @@ function escapeHtml(str) {
   return div.innerHTML;
 }
 
+function isAllowedMediaUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  return (
+    url.startsWith(`https://res.cloudinary.com/${cloudinaryConfig.cloudName}/`) ||
+    url.startsWith('https://firebasestorage.googleapis.com/')
+  );
+}
+
 function showToast(msg) {
   const toast = document.getElementById('toast');
   if (!toast) return;
-  const openDlg = document.querySelector('dialog[open]');
-  const host = openDlg || document.body;
-  if (toast.parentElement !== host) host.appendChild(toast);
   toast.textContent = msg;
   toast.classList.remove('hidden');
+  if (typeof toast.showPopover === 'function') {
+    try { toast.showPopover(); } catch {}
+  } else {
+    const openDlg = document.querySelector('dialog[open]');
+    const host = openDlg || document.body;
+    if (toast.parentElement !== host) host.appendChild(toast);
+  }
   clearTimeout(showToast._t);
   showToast._t = setTimeout(() => {
     toast.classList.add('hidden');
-    if (toast.parentElement !== document.body) document.body.appendChild(toast);
+    if (typeof toast.hidePopover === 'function') {
+      try { toast.hidePopover(); } catch {}
+    } else if (toast.parentElement !== document.body) {
+      document.body.appendChild(toast);
+    }
   }, 2800);
 }
 
@@ -179,7 +195,29 @@ const chatEngine = {
     this.currentPeer = null;
     this.currentChatId = null;
     this.messages = [];
+    this.peers = [];
+    this._fsPeers = [];
+    this._rtPeers = [];
+    this._fsReqs = [];
+    this._rtReqs = [];
+    this._rtSentReqs = [];
+    this._lastIncomingReqs = [];
+    this.chatUnreadMap = {};
+    this.knownLastMsgMap = {};
+    this.peerAliases = {};
+    this.unreadCount = 0;
+    this._peersLoaded = false;
+    this.clearReplyOrEdit();
     this.cleanupListeners();
+    document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+    const chatList = document.getElementById('sidebar-chats-list');
+    if (chatList) chatList.innerHTML = '';
+    const reqList = document.getElementById('sidebar-requests');
+    if (reqList) { reqList.innerHTML = ''; reqList.classList.add('hidden'); }
+    const msgList = document.getElementById('messages-list');
+    if (msgList) msgList.innerHTML = '';
+    document.title = 'Voxo — Private Chat';
+    this.updateAppAndFaviconBadge(0);
     this.showScreen('auth-screen');
   },
 
@@ -427,7 +465,7 @@ const chatEngine = {
       const val = snap.val() || {};
       this._rtPeers = Object.entries(val).map(([peerUid, info]) => ({
         uid: peerUid,
-        chatId: info.chatId || getChatId(me.uid, peerUid),
+        chatId: getChatId(me.uid, peerUid),
         username: info.username || 'Partner',
         lastMessage: '',
         lastMessageSender: '',
@@ -447,6 +485,11 @@ const chatEngine = {
     if (this.presenceTimer) { clearInterval(this.presenceTimer); this.presenceTimer = null; }
     if (this.unsubChat) { this.unsubChat(); this.unsubChat = null; }
     if (this.unsubMessages) { this.unsubMessages(); this.unsubMessages = null; }
+    this.clearReplyOrEdit();
+    const inputEl = document.getElementById('message-input');
+    if (inputEl) { inputEl.value = ''; inputEl.style.height = 'auto'; }
+    const sendBtnEl = document.getElementById('send-btn');
+    if (sendBtnEl) sendBtnEl.disabled = true;
     document.getElementById('presence-bar')?.classList.add('hidden');
     this.currentPeer = null;
     this.currentChatId = null;
@@ -644,7 +687,8 @@ const chatEngine = {
     if (errEl) errEl.textContent = '';
     const uname = String(rawUsername || '').trim().toLowerCase();
     if (!uname) return;
-    if (uname === (me?.displayName || '').toLowerCase()) {
+    const myLoginName = (me?.email || '').split('@')[0].toLowerCase();
+    if (myLoginName && uname === myLoginName) {
       if (errEl) errEl.textContent = 'You cannot chat with yourself.';
       return;
     }
@@ -656,6 +700,10 @@ const chatEngine = {
         return;
       }
       const data = snap.data();
+      if (data.uid === me.uid) {
+        if (errEl) errEl.textContent = 'You cannot chat with yourself.';
+        return;
+      }
       const chatId = getChatId(me.uid, data.uid);
 
       // If chat already exists in local list, RTDB, or Firestore, open it directly
@@ -855,33 +903,32 @@ const chatEngine = {
     this.renderedMsgIds = new Set();
     this.initialLoaded = false;
     this.firstRenderForChat = true;
+    this._clearedAt = 0;
+    this.clearReplyOrEdit();
+    const inputEl = document.getElementById('message-input');
+    if (inputEl) { inputEl.value = ''; inputEl.style.height = 'auto'; }
+    const sendBtnEl = document.getElementById('send-btn');
+    if (sendBtnEl) sendBtnEl.disabled = true;
     document.getElementById('presence-bar')?.classList.add('hidden');
     const msgListEl = document.getElementById('messages-list');
     if (msgListEl) {
       msgListEl.innerHTML = '<div class="empty-chat"><p>Loading messages...</p></div>';
     }
 
+    // Best-effort Firestore chat metadata sync (non-blocking so RTDB opens instantly even when offline/quota-limited)
     const chatRef = doc(db, 'chats', chatId);
-    try {
-      const chatSnap = await getDoc(chatRef);
-      if (this.currentChatId !== chatId) return;
-      if (!chatSnap.exists()) {
-        await setDoc(chatRef, {
-          participants: [me.uid, peer.uid],
-          participantNames: {
-            [me.uid]: me.displayName || 'User',
-            [peer.uid]: peer.username || 'Partner'
-          },
-          createdAt: serverTimestamp(),
-          typing: {}
-        });
-        if (this.currentChatId !== chatId) return;
-      }
-    } catch (err) {
-      if (this.currentChatId === chatId) {
-        showToast(`Chat load error: ${err.message}`);
-      }
-    }
+    getDoc(chatRef).then((chatSnap) => {
+      if (this.currentChatId !== chatId || chatSnap.exists()) return;
+      return setDoc(chatRef, {
+        participants: [me.uid, peer.uid],
+        participantNames: {
+          [me.uid]: me.displayName || 'User',
+          [peer.uid]: peer.username || 'Partner'
+        },
+        createdAt: serverTimestamp(),
+        typing: {}
+      });
+    }).catch(() => {});
 
     this.sendPresence(true);
     if (this.presenceTimer) clearInterval(this.presenceTimer);
@@ -932,9 +979,10 @@ const chatEngine = {
     this._rtLoaded = false;
     const mergeAndSync = () => {
       if (this.currentChatId !== chatId) return;
-      const merged = [...(this._fsMessages || []), ...(this._rtMessages || [])].sort(
-        (a, b) => toMillis(a.timestamp || a.clientTime) - toMillis(b.timestamp || b.clientTime)
-      );
+      const cutoff = Number(this._clearedAt || 0);
+      const merged = [...(this._fsMessages || []), ...(this._rtMessages || [])]
+        .filter((m) => cutoff === 0 || toMillis(m.timestamp || m.clientTime) > cutoff)
+        .sort((a, b) => toMillis(a.timestamp || a.clientTime) - toMillis(b.timestamp || b.clientTime));
       this.messages = merged;
       if (merged.length > 0 && this.currentPeer) {
         const last = merged[merged.length - 1];
@@ -965,29 +1013,29 @@ const chatEngine = {
       this._fsMessages = list;
       this._fsLoaded = true;
       mergeAndSync();
+    }, () => {
+      if (this.currentChatId !== chatId) return;
+      this._fsLoaded = true;
+      mergeAndSync();
     });
 
-    let rtMsgsInit = false;
+    const unsubCleared = rtdbOnValue(rtdbRef(rtdb, `rtClearedAt/${me.uid}/${chatId}`), (cSnap) => {
+      if (this.currentChatId !== chatId) return;
+      this._clearedAt = Number(cSnap.val() || 0);
+      mergeAndSync();
+    });
+
     const unsubRt = rtdbOnValue(rtdbRef(rtdb, `rtMessages/${chatId}`), (snap) => {
       if (this.currentChatId !== chatId) return;
       const val = snap.val() || {};
       const list = Object.entries(val).map(([id, m]) => ({ id, _isRtdb: true, ...m }));
-      if (rtMsgsInit) {
-        const myUid = this.currentUser?.uid;
-        list.forEach((m) => {
-          if (!this.knownMsgIds.has(m.id) && m.senderId !== myUid && !m.deleted) {
-            this.notifyIncoming(m);
-          }
-        });
-      }
       list.forEach((m) => this.knownMsgIds.add(m.id));
-      rtMsgsInit = true;
       this._rtMessages = list;
       this._rtLoaded = true;
       mergeAndSync();
     });
 
-    this.unsubMessages = () => { unsubFs(); unsubRt(); };
+    this.unsubMessages = () => { unsubFs(); unsubRt(); unsubCleared(); };
   },
 
   renderMessages() {
@@ -1442,7 +1490,15 @@ const chatEngine = {
   uploadPendingMedia(captionText = '') {
     const file = this.pendingMediaFile;
     this.pendingMediaFile = null;
+    if (this._pendingObjUrl) {
+      URL.revokeObjectURL(this._pendingObjUrl);
+      this._pendingObjUrl = null;
+    }
     if (!file || !this.currentChatId || !this.currentUser) return;
+
+    const targetChatId = this.currentChatId;
+    const myUid = this.currentUser.uid;
+    const myName = this.currentUser.displayName || 'User';
 
     const { cloudName, uploadPreset } = cloudinaryConfig || {};
     const progressWrap = document.getElementById('upload-progress');
@@ -1453,7 +1509,7 @@ const chatEngine = {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('upload_preset', uploadPreset);
-    formData.append('folder', `voxo/${this.currentChatId}`);
+    formData.append('folder', `voxo/${targetChatId}`);
 
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/auto/upload`);
@@ -1477,12 +1533,11 @@ const chatEngine = {
         const data = JSON.parse(xhr.responseText);
         const url = data.secure_url;
         const mediaType = file.type.startsWith('video/') ? 'video' : 'image';
-        const myUid = this.currentUser.uid;
         const cleanCaption = String(captionText || '').trim();
         await Promise.all([
-          rtdbPush(rtdbRef(rtdb, `rtMessages/${this.currentChatId}`), {
+          rtdbPush(rtdbRef(rtdb, `rtMessages/${targetChatId}`), {
             senderId: myUid,
-            senderName: this.currentUser.displayName || 'User',
+            senderName: myName,
             text: cleanCaption,
             mediaUrl: url,
             mediaType,
@@ -1495,7 +1550,7 @@ const chatEngine = {
             deleted: false,
             edited: false
           }),
-          rtdbSet(rtdbRef(rtdb, `rtChatMeta/${this.currentChatId}`), {
+          rtdbSet(rtdbRef(rtdb, `rtChatMeta/${targetChatId}`), {
             lastMessage: cleanCaption || (mediaType === 'video' ? 'Sent a video' : 'Sent a photo'),
             lastMessageSender: myUid,
             lastMessageReadBy: { [myUid]: true },
@@ -1556,11 +1611,18 @@ const chatEngine = {
   async deleteMessage(msgId) {
     const msg = this.messages.find((m) => m.id === msgId);
     if (!msg || !this.currentChatId || msg.senderId !== this.currentUser?.uid) return;
+    const chatId = this.currentChatId;
     const patch = { deleted: true, text: '', mediaUrl: '', pinned: false };
     if (msg._isRtdb) {
-      await rtdbUpdate(rtdbRef(rtdb, `rtMessages/${this.currentChatId}/${msgId}`), patch);
+      await rtdbUpdate(rtdbRef(rtdb, `rtMessages/${chatId}/${msgId}`), patch);
     } else {
-      await updateDoc(doc(db, 'chats', this.currentChatId, 'messages', msgId), patch);
+      await updateDoc(doc(db, 'chats', chatId, 'messages', msgId), patch);
+    }
+    const last = this.messages[this.messages.length - 1];
+    if (last && last.id === msgId) {
+      rtdbUpdate(rtdbRef(rtdb, `rtChatMeta/${chatId}`), {
+        lastMessage: 'This message was deleted'
+      }).catch(() => {});
     }
   },
 
@@ -1613,8 +1675,10 @@ const chatEngine = {
     if (delBtn) delBtn.classList.toggle('hidden', !isMine);
 
     menu.classList.remove('hidden');
-    const left = Math.min(x, window.innerWidth - 185);
-    const top = Math.min(y, window.innerHeight - 210);
+    const mw = menu.offsetWidth || 185;
+    const mh = menu.offsetHeight || 250;
+    const left = Math.min(x, window.innerWidth - mw - 8);
+    const top = Math.min(y, window.innerHeight - mh - 8);
     menu.style.left = `${Math.max(8, left)}px`;
     menu.style.top = `${Math.max(8, top)}px`;
   },
@@ -1623,12 +1687,20 @@ const chatEngine = {
     this.activeContextMsgId = msgId;
     const picker = document.getElementById('reaction-picker');
     const menu = document.getElementById('context-menu');
-    picker.style.left = menu.style.left || '20px';
-    picker.style.top = menu.style.top || '40%';
     picker.classList.remove('hidden');
+    const rawLeft = parseFloat(menu.style.left || '20') || 20;
+    const rawTop = parseFloat(menu.style.top || '120') || 120;
+    const pw = picker.offsetWidth || 240;
+    const ph = picker.offsetHeight || 48;
+    picker.style.left = `${Math.max(8, Math.min(rawLeft, window.innerWidth - pw - 8))}px`;
+    picker.style.top = `${Math.max(8, Math.min(rawTop, window.innerHeight - ph - 8))}px`;
   },
 
   openMediaPreview(url, type) {
+    if (!isAllowedMediaUrl(url)) {
+      showToast('Blocked untrusted media URL.');
+      return;
+    }
     const modal = document.getElementById('media-modal');
     const box = document.getElementById('media-container');
     const dlBtn = document.getElementById('media-download-btn');
@@ -1636,9 +1708,17 @@ const chatEngine = {
     this.activeMediaPreview = { url, type };
     if (copyBtn) copyBtn.classList.toggle('hidden', type === 'video');
     if (dlBtn) dlBtn.dataset.url = url;
-    box.innerHTML = type === 'video'
-      ? `<video src="${escapeHtml(url)}" controls autoplay></video>`
-      : `<img src="${escapeHtml(url)}" crossorigin="anonymous" alt="Preview">`;
+    box.innerHTML = '';
+    const el = document.createElement(type === 'video' ? 'video' : 'img');
+    el.src = url;
+    if (type === 'video') {
+      el.controls = true;
+      el.autoplay = true;
+    } else {
+      el.crossOrigin = 'anonymous';
+      el.alt = 'Preview';
+    }
+    box.appendChild(el);
     modal.showModal();
   },
 
@@ -1948,23 +2028,14 @@ const chatEngine = {
       this.uploadPendingMedia(cap);
     });
 
-    // Clear current chat
+    // Clear current chat (per-user cutoff, with confirmation)
     document.getElementById('clear-chat-btn')?.addEventListener('click', async () => {
       this.toggleDrawer(false);
-      if (!this.currentChatId) { showToast('Open a chat first.'); return; }
+      if (!this.currentChatId || !this.currentUser) { showToast('Open a chat first.'); return; }
+      if (!window.confirm('Clear this chat history on your account?')) return;
       try {
-        await Promise.all([
-          rtdbRemove(rtdbRef(rtdb, `rtMessages/${this.currentChatId}`)),
-          rtdbSet(rtdbRef(rtdb, `rtChatMeta/${this.currentChatId}`), {
-            lastMessage: '',
-            lastMessageSender: '',
-            lastMessageReadBy: {},
-            lastMessageDeliveredTo: {},
-            lastMessageTime: 0,
-            _cleared: true
-          })
-        ]);
-        showToast('Chat cleared.');
+        await rtdbSet(rtdbRef(rtdb, `rtClearedAt/${this.currentUser.uid}/${this.currentChatId}`), Date.now());
+        showToast('Chat cleared for you.');
       } catch (err) {
         showToast(`Clear failed: ${err.message}`);
       }

@@ -1,7 +1,7 @@
 // Main App Entry Point for Voxo
-import { auth, onAuthStateChanged } from './firebase.js?v=54';
-import { customAuth } from './auth.js?v=54';
-import chatEngine from './chat.js?v=54';
+import { auth, onAuthStateChanged } from './firebase.js?v=55';
+import { customAuth } from './auth.js?v=55';
+import chatEngine from './chat.js?v=55';
 
 function applyTheme(mode) {
   let effective = mode;
@@ -78,7 +78,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   setInterval(() => {
-    if (auth.currentUser && !customAuth.validateSessionTimeout()) {
+    if (auth.currentUser && !customAuth.validateSessionTimeout(false)) {
       customAuth.signOut();
       return;
     }
@@ -86,6 +86,12 @@ document.addEventListener('DOMContentLoaded', () => {
       customAuth.updateOnlineStatus(true);
     }
   }, 120000);
+
+  ['pointerdown', 'keydown', 'touchstart'].forEach((evt) => {
+    document.addEventListener(evt, () => {
+      if (auth.currentUser) customAuth.touchSessionActivity();
+    }, { passive: true });
+  });
 
   // PWA Service Worker registration (always check for latest version on load)
   if ('serviceWorker' in navigator) {

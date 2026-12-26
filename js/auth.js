@@ -19,7 +19,7 @@ import {
   setDoc,
   updateDoc,
   serverTimestamp
-} from './firebase.js?v=54';
+} from './firebase.js?v=55';
 
 const USERNAME_RE = /^[a-zA-Z0-9_]{3,20}$/;
 const STRONG_PASS_RE = /^(?=.*[A-Za-z])(?=.*\d).{8,50}$/;
@@ -203,7 +203,7 @@ export const customAuth = {
     }
   },
 
-  validateSessionTimeout: () => {
+  validateSessionTimeout: (touch = false) => {
     try {
       const raw = localStorage.getItem(SESSION_META_KEY);
       if (!raw) return false;
@@ -217,12 +217,21 @@ export const customAuth = {
         localStorage.removeItem(SESSION_META_KEY);
         return false;
       }
-      meta.lastActive = now;
-      localStorage.setItem(SESSION_META_KEY, JSON.stringify(meta));
+      if (touch) {
+        meta.lastActive = now;
+        localStorage.setItem(SESSION_META_KEY, JSON.stringify(meta));
+      }
       return true;
     } catch {
       return false;
     }
+  },
+
+  touchSessionActivity: () => {
+    const now = Date.now();
+    if (customAuth._lastTouch && now - customAuth._lastTouch < 30000) return;
+    customAuth._lastTouch = now;
+    customAuth.validateSessionTimeout(true);
   },
 
   getSessionIssuedAt: () => {

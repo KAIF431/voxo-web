@@ -6,6 +6,7 @@ service cloud.firestore {
       allow get: if true;
       allow list: if false;
       allow create: if request.auth != null
+        && request.auth.token.email == username + '@voxo.io'
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['uid', 'username', 'createdAt']);
     }
@@ -34,10 +35,14 @@ service cloud.firestore {
       allow read: if request.auth != null
         && (resource == null || request.auth.uid in resource.data.participants);
       allow update: if request.auth != null
-        && request.auth.uid in resource.data.participants;
+        && request.auth.uid in resource.data.participants
+        && request.resource.data.participants.hasAll(resource.data.participants)
+        && resource.data.participants.hasAll(request.resource.data.participants);
       allow create: if request.auth != null
         && request.auth.uid in request.resource.data.participants
-        && request.resource.data.participants.size() == 2;
+        && request.resource.data.participants.size() == 2
+        && (chatId == request.resource.data.participants[0] + '_' + request.resource.data.participants[1]
+            || chatId == request.resource.data.participants[1] + '_' + request.resource.data.participants[0]);
 
       match /messages/{messageId} {
         allow read: if request.auth != null
