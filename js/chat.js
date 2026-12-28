@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=60';
-import { cloudinaryConfig } from './firebase-config.js?v=60';
-import { customAuth, getChatId } from './auth.js?v=60';
+} from './firebase.js?v=61';
+import { cloudinaryConfig } from './firebase-config.js?v=61';
+import { customAuth, getChatId } from './auth.js?v=61';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -148,6 +148,14 @@ const chatEngine = {
 
     this.peerAliases = {};
     this._clearedAtMap = {};
+    try {
+      const cachedPeers = JSON.parse(localStorage.getItem(`voxo_peers_cache_${user.uid}`) || '[]');
+      if (Array.isArray(cachedPeers) && cachedPeers.length > 0) {
+        this.peers = cachedPeers;
+        this._peersLoaded = true;
+        this.renderSidebarPeers();
+      }
+    } catch {}
     this.listenPeers();
     this.listenPeerAliases();
     this.listenClearedChats();
@@ -427,6 +435,20 @@ const chatEngine = {
         return { ...prev, ...cp };
       });
       this.renderSidebarPeers();
+      try {
+        if (this.currentUser?.uid && this.peers.length > 0) {
+          const slim = this.peers.map((p) => ({
+            uid: p.uid,
+            chatId: p.chatId,
+            username: p.username,
+            displayName: p.displayName || '',
+            lastMessage: p.lastMessage || '',
+            lastMessageSender: p.lastMessageSender || '',
+            lastMessageTime: toMillis(p.lastMessageTime) || null
+          }));
+          localStorage.setItem(`voxo_peers_cache_${this.currentUser.uid}`, JSON.stringify(slim));
+        }
+      } catch {}
       if (this._rtSentReqs?.length) {
         this.renderChatRequests(this._lastIncomingReqs || [], this._rtSentReqs);
       }
