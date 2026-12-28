@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=61';
-import { cloudinaryConfig } from './firebase-config.js?v=61';
-import { customAuth, getChatId } from './auth.js?v=61';
+} from './firebase.js?v=62';
+import { cloudinaryConfig } from './firebase-config.js?v=62';
+import { customAuth, getChatId } from './auth.js?v=62';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -151,7 +151,10 @@ const chatEngine = {
     try {
       const cachedPeers = JSON.parse(localStorage.getItem(`voxo_peers_cache_${user.uid}`) || '[]');
       if (Array.isArray(cachedPeers) && cachedPeers.length > 0) {
-        this.peers = cachedPeers;
+        this.peers = cachedPeers.map((p) => ({
+          ...p,
+          _rtMetaAt: Number(p._rtMetaAt || toMillis(p.lastMessageTime) || 0)
+        }));
         this._peersLoaded = true;
         this.renderSidebarPeers();
       }
@@ -406,11 +409,18 @@ const chatEngine = {
       this.peerUnsubs[peerUid] = () => { u1(); u2(); u3(); u4(); u5(); };
     };
 
+    let rtPeersLoaded = false;
     const mergeAllPeers = () => {
       const byUid = new Map();
       [...(this._fsPeers || []), ...(this._rtPeers || [])].forEach((cp) => {
         if (!byUid.has(cp.uid)) byUid.set(cp.uid, cp);
       });
+      // Until RTDB rtChats loads, keep cached peers so new RTDB-only chats never flash-disappear
+      if (!rtPeersLoaded) {
+        (this.peers || []).forEach((cp) => {
+          if (cp?.uid && !byUid.has(cp.uid)) byUid.set(cp.uid, cp);
+        });
+      }
       const combined = Array.from(byUid.values());
       combined.forEach((cp) => attachPeerListeners(cp.uid, cp.chatId, cp.username));
       this.chatInitialLoaded = true;
@@ -444,7 +454,8 @@ const chatEngine = {
             displayName: p.displayName || '',
             lastMessage: p.lastMessage || '',
             lastMessageSender: p.lastMessageSender || '',
-            lastMessageTime: toMillis(p.lastMessageTime) || null
+            lastMessageTime: toMillis(p.lastMessageTime) || null,
+            _rtMetaAt: Number(p._rtMetaAt || toMillis(p.lastMessageTime) || 0)
           }));
           localStorage.setItem(`voxo_peers_cache_${this.currentUser.uid}`, JSON.stringify(slim));
         }
@@ -513,6 +524,7 @@ const chatEngine = {
     });
 
     const unsubRtPeers = rtdbOnValue(rtdbRef(rtdb, `rtChats/${me.uid}`), (snap) => {
+      rtPeersLoaded = true;
       const val = snap.val() || {};
       this._rtPeers = Object.entries(val).map(([peerUid, info]) => ({
         uid: peerUid,
