@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=59';
-import { cloudinaryConfig } from './firebase-config.js?v=59';
-import { customAuth, getChatId } from './auth.js?v=59';
+} from './firebase.js?v=60';
+import { cloudinaryConfig } from './firebase-config.js?v=60';
+import { customAuth, getChatId } from './auth.js?v=60';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -1081,29 +1081,73 @@ const chatEngine = {
 
     const wasNearBottom = this.firstRenderForChat || (container.scrollHeight - container.scrollTop - container.clientHeight < 140);
     const myUid = this.currentUser?.uid;
-    listEl.innerHTML = '';
+    const peerUid = this.currentPeer?.uid;
+    const lastMs = typeof this.currentPeer?.lastSeen === 'number'
+      ? this.currentPeer.lastSeen
+      : (this.currentPeer?.lastSeen?.toDate ? this.currentPeer.lastSeen.toDate().getTime() : 0);
+    const isPeerOnlineFresh = Boolean(this.currentPeer?.isOnline) && (lastMs === 0 || (Date.now() - lastMs < 150000));
 
+    // Index existing DOM nodes by message id for keyed reuse (keeps playing videos & avoids flicker)
+    const existingRows = new Map();
+    listEl.querySelectorAll('.msg-row[data-id]').forEach((el) => existingRows.set(el.dataset.id, el));
+    const existingDividers = new Map();
+    listEl.querySelectorAll('.date-divider[data-date]').forEach((el) => existingDividers.set(el.dataset.date, el));
+    listEl.querySelector('.empty-chat')?.remove();
+
+    const desiredNodes = [];
     let lastDateLabel = '';
     let prevSenderId = '';
 
     this.messages.forEach((msg) => {
-      const dateLabel = this.formatDateLabel(msg.timestamp);
+      const dateLabel = this.formatDateLabel(msg.timestamp || msg.clientTime);
       if (dateLabel && dateLabel !== lastDateLabel) {
         lastDateLabel = dateLabel;
-        const divider = document.createElement('div');
-        divider.className = 'date-divider';
-        divider.textContent = dateLabel;
-        listEl.appendChild(divider);
+        let divider = existingDividers.get(dateLabel);
+        if (!divider) {
+          divider = document.createElement('div');
+          divider.className = 'date-divider';
+          divider.dataset.date = dateLabel;
+          divider.textContent = dateLabel;
+        }
+        desiredNodes.push(divider);
         prevSenderId = '';
       }
 
       const isSent = msg.senderId === myUid;
+      const isNewGroup = msg.senderId !== prevSenderId;
+      prevSenderId = msg.senderId;
+
+      const isPending = !msg.timestamp;
+      const isRead = isSent && !msg.deleted && !isPending && Boolean(peerUid && hasUid(msg.readBy, peerUid));
+      const isDelivered = isSent && !msg.deleted && (isRead || (!isPending && (isPeerOnlineFresh || Boolean(peerUid && hasUid(msg.deliveredTo, peerUid)))));
+      const timeStr = this.formatTime(msg.timestamp || msg.clientTime);
+      const sig = JSON.stringify([
+        msg.text || '',
+        Boolean(msg.deleted),
+        Boolean(msg.edited),
+        Boolean(msg.pinned),
+        msg.mediaUrl || '',
+        msg.mediaType || '',
+        isSent ? (isPending ? 'P' : (isRead ? 'R' : (isDelivered ? 'D' : 'S'))) : '',
+        timeStr,
+        msg.reactions || null,
+        msg.replyTo || null,
+        isNewGroup
+      ]);
+
+      const prevRow = existingRows.get(msg.id);
+      if (prevRow && prevRow._voxoSig === sig) {
+        this.renderedMsgIds.add(msg.id);
+        desiredNodes.push(prevRow);
+        return;
+      }
+
       const isNewDom = !this.renderedMsgIds.has(msg.id);
       this.renderedMsgIds.add(msg.id);
       const row = document.createElement('div');
-      row.className = `msg-row ${isSent ? 'sent' : 'received'} ${msg.senderId !== prevSenderId ? 'new-group' : ''} ${isNewDom && !this.firstRenderForChat ? 'msg-animate' : ''}`;
+      row.className = `msg-row ${isSent ? 'sent' : 'received'} ${isNewGroup ? 'new-group' : ''} ${isNewDom && !this.firstRenderForChat ? 'msg-animate' : ''}`;
       row.dataset.id = msg.id;
-      prevSenderId = msg.senderId;
+      row._voxoSig = sig;
 
       const bubble = document.createElement('div');
       bubble.className = `msg-bubble ${msg.deleted ? 'deleted' : ''}`;
@@ -1117,26 +1161,32 @@ const chatEngine = {
       }
 
       if (!msg.deleted && msg.mediaUrl && isAllowedMediaUrl(msg.mediaUrl)) {
-        const mediaWrap = document.createElement('div');
-        mediaWrap.className = 'msg-media';
-        if (msg.mediaType === 'video') {
-          const video = document.createElement('video');
-          video.src = msg.mediaUrl;
-          video.controls = true;
-          video.preload = 'metadata';
-          mediaWrap.appendChild(video);
+        const existingMedia = prevRow?.querySelector('.msg-media');
+        if (existingMedia && prevRow._voxoMediaUrl === msg.mediaUrl) {
+          bubble.appendChild(existingMedia);
         } else {
-          const img = document.createElement('img');
-          img.src = msg.mediaUrl;
-          img.alt = 'Shared photo';
-          img.loading = 'lazy';
-          img.onload = () => {
-            if (wasNearBottom) container.scrollTop = container.scrollHeight;
-          };
-          img.onclick = () => this.openMediaPreview(msg.mediaUrl, 'image');
-          mediaWrap.appendChild(img);
+          const mediaWrap = document.createElement('div');
+          mediaWrap.className = 'msg-media';
+          if (msg.mediaType === 'video') {
+            const video = document.createElement('video');
+            video.src = msg.mediaUrl;
+            video.controls = true;
+            video.preload = 'metadata';
+            mediaWrap.appendChild(video);
+          } else {
+            const img = document.createElement('img');
+            img.src = msg.mediaUrl;
+            img.alt = 'Shared photo';
+            img.loading = 'lazy';
+            img.onload = () => {
+              if (wasNearBottom) container.scrollTop = container.scrollHeight;
+            };
+            img.onclick = () => this.openMediaPreview(msg.mediaUrl, 'image');
+            mediaWrap.appendChild(img);
+          }
+          bubble.appendChild(mediaWrap);
         }
-        bubble.appendChild(mediaWrap);
+        row._voxoMediaUrl = msg.mediaUrl;
       }
 
       const inlineRow = document.createElement('div');
@@ -1151,7 +1201,6 @@ const chatEngine = {
 
       const meta = document.createElement('div');
       meta.className = 'msg-meta';
-      const timeStr = this.formatTime(msg.timestamp || msg.clientTime);
       const flags = [
         msg.pinned && !msg.deleted ? '📌' : '',
         msg.edited && !msg.deleted ? 'edited' : '',
@@ -1163,14 +1212,6 @@ const chatEngine = {
       meta.appendChild(metaSpan);
 
       if (isSent && !msg.deleted) {
-        const peerUid = this.currentPeer?.uid;
-        const isPending = !msg.timestamp;
-        const lastMs = typeof this.currentPeer?.lastSeen === 'number'
-          ? this.currentPeer.lastSeen
-          : (this.currentPeer?.lastSeen?.toDate ? this.currentPeer.lastSeen.toDate().getTime() : 0);
-        const isPeerOnlineFresh = Boolean(this.currentPeer?.isOnline) && (lastMs === 0 || (Date.now() - lastMs < 150000));
-        const isRead = !isPending && hasUid(msg.readBy, peerUid);
-        const isDelivered = isRead || (!isPending && (isPeerOnlineFresh || hasUid(msg.deliveredTo, peerUid)));
         const tick = document.createElement('span');
         tick.className = `msg-tick ${isRead ? 'read' : ''}`;
         tick.textContent = isPending ? '🕒' : (isDelivered ? '✓✓' : '✓');
@@ -1219,7 +1260,17 @@ const chatEngine = {
         }
       }
 
-      listEl.appendChild(row);
+      desiredNodes.push(row);
+    });
+
+    const desiredSet = new Set(desiredNodes);
+    Array.from(listEl.children).forEach((child) => {
+      if (!desiredSet.has(child)) child.remove();
+    });
+    desiredNodes.forEach((node, i) => {
+      if (listEl.children[i] !== node) {
+        listEl.insertBefore(node, listEl.children[i] || null);
+      }
     });
 
     if (wasNearBottom) {
