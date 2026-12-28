@@ -27,13 +27,37 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=63';
-import { cloudinaryConfig } from './firebase-config.js?v=63';
-import { customAuth, getChatId } from './auth.js?v=63';
+} from './firebase.js?v=64';
+import { cloudinaryConfig } from './firebase-config.js?v=64';
+import { customAuth, getChatId } from './auth.js?v=64';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
   return Array.isArray(val) ? val.includes(uid) : Boolean(val[uid]);
+}
+
+function summarizePresence(pData) {
+  if (!pData || typeof pData !== 'object') return { isOnline: false, lastSeen: 0 };
+  const now = Date.now();
+  const FRESH_MS = 65000;
+  const sessions = [];
+  if (typeof pData.isOnline === 'boolean' || typeof pData.lastSeen === 'number') {
+    sessions.push({ isOnline: Boolean(pData.isOnline), lastSeen: Number(pData.lastSeen || 0) });
+  }
+  Object.values(pData).forEach((v) => {
+    if (v && typeof v === 'object' && ('isOnline' in v || 'lastSeen' in v)) {
+      sessions.push({ isOnline: Boolean(v.isOnline), lastSeen: Number(v.lastSeen || 0) });
+    }
+  });
+  let anyOnline = false;
+  let maxLastSeen = 0;
+  sessions.forEach((s) => {
+    if (s.lastSeen > maxLastSeen) maxLastSeen = s.lastSeen;
+    if (s.isOnline && (s.lastSeen === 0 || (now - s.lastSeen < FRESH_MS))) {
+      anyOnline = true;
+    }
+  });
+  return { isOnline: anyOnline, lastSeen: maxLastSeen };
 }
 
 function toMillis(ts) {
@@ -138,7 +162,7 @@ const chatEngine = {
     if (sInput) sInput.value = '';
     this.showScreen('chat-screen');
     this.closeChat();
-    customAuth.updateOnlineStatus(true);
+    customAuth.updateOnlineStatus(!document.hidden && navigator.onLine);
 
     const myName = user.displayName || 'User';
     const myNameEl = document.getElementById('my-name');
@@ -295,11 +319,7 @@ const chatEngine = {
         }
       });
       const u2 = rtdbOnValue(rtdbRef(rtdb, `presence/${peerUid}`), (pSnap) => {
-        const pData = pSnap.val() || {};
-        const patch = {
-          isOnline: Boolean(pData.isOnline),
-          lastSeen: pData.lastSeen || 0
-        };
+        const patch = summarizePresence(pSnap.val());
         const idx = this.peers.findIndex((p) => p.uid === peerUid);
         if (idx >= 0) this.peers[idx] = { ...this.peers[idx], ...patch };
         this.renderSidebarPeers();

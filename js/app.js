@@ -1,7 +1,7 @@
 // Main App Entry Point for Voxo
-import { auth, onAuthStateChanged } from './firebase.js?v=63';
-import { customAuth } from './auth.js?v=63';
-import chatEngine from './chat.js?v=63';
+import { auth, onAuthStateChanged } from './firebase.js?v=64';
+import { customAuth } from './auth.js?v=64';
+import chatEngine from './chat.js?v=64';
 
 function applyTheme(mode) {
   let effective = mode;
@@ -59,7 +59,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const syncNetwork = () => {
     const online = navigator.onLine;
     offlineBanner?.classList.toggle('hidden', online);
-    customAuth.updateOnlineStatus(online);
+    customAuth.updateOnlineStatus(!document.hidden && online);
   };
   window.addEventListener('online', syncNetwork);
   window.addEventListener('offline', syncNetwork);
@@ -85,7 +85,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!document.hidden && navigator.onLine) {
       customAuth.updateOnlineStatus(true);
     }
-  }, 120000);
+  }, 30000);
 
   ['pointerdown', 'keydown', 'touchstart'].forEach((evt) => {
     document.addEventListener(evt, () => {

@@ -5,6 +5,7 @@ import {
   rtdb,
   rtdbRef,
   rtdbSet,
+  rtdbUpdate,
   rtdbOnDisconnect,
   rtdbServerTimestamp,
   signInWithEmailAndPassword,
@@ -19,7 +20,7 @@ import {
   setDoc,
   updateDoc,
   serverTimestamp
-} from './firebase.js?v=63';
+} from './firebase.js?v=64';
 
 const USERNAME_RE = /^[a-zA-Z0-9_]{3,20}$/;
 const STRONG_PASS_RE = /^(?=.*[A-Za-z])(?=.*\d).{8,50}$/;
@@ -276,13 +277,28 @@ export const customAuth = {
     await fbSignOut(auth);
   },
 
+  _getPresenceSessionId: () => {
+    try {
+      let sid = sessionStorage.getItem('voxo_pres_sid');
+      if (!sid) {
+        sid = `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+        sessionStorage.setItem('voxo_pres_sid', sid);
+      }
+      return sid;
+    } catch {
+      return customAuth._fallbackSid || (customAuth._fallbackSid = `s_${Date.now().toString(36)}`);
+    }
+  },
+
   updateOnlineStatus: (isOnline) => {
     const user = auth.currentUser;
     if (!user) return;
     const next = Boolean(isOnline);
     if (!next && customAuth._lastOnlineState === false) return;
     customAuth._lastOnlineState = next;
-    const presRef = rtdbRef(rtdb, `presence/${user.uid}`);
+    const sid = customAuth._getPresenceSessionId();
+    const rootPresRef = rtdbRef(rtdb, `presence/${user.uid}`);
+    const presRef = rtdbRef(rtdb, `presence/${user.uid}/${sid}`);
     if (next) {
       rtdbOnDisconnect(presRef).set({
         isOnline: false,
@@ -291,9 +307,13 @@ export const customAuth = {
     } else {
       rtdbOnDisconnect(presRef).cancel().catch(() => {});
     }
-    rtdbSet(presRef, {
-      isOnline: next,
-      lastSeen: rtdbServerTimestamp()
+    rtdbUpdate(rootPresRef, {
+      isOnline: null,
+      lastSeen: null,
+      [sid]: {
+        isOnline: next,
+        lastSeen: rtdbServerTimestamp()
+      }
     }).catch(() => {});
   }
 };
