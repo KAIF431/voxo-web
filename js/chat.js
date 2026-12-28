@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=58';
-import { cloudinaryConfig } from './firebase-config.js?v=58';
-import { customAuth, getChatId } from './auth.js?v=58';
+} from './firebase.js?v=59';
+import { cloudinaryConfig } from './firebase-config.js?v=59';
+import { customAuth, getChatId } from './auth.js?v=59';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -360,15 +360,27 @@ const chatEngine = {
           if (rtAt >= existingAt || mData._cleared) {
             this.peers[idx] = { ...this.peers[idx], ...metaPatch };
             this.renderSidebarPeers();
-      if (this._rtSentReqs?.length) {
-        this.renderChatRequests(this._lastIncomingReqs || [], this._rtSentReqs);
-      }
+          } else if (mData.lastMessageReadBy) {
+            const cur = this.peers[idx].lastMessageReadBy;
+            const mergedRead = Array.isArray(cur)
+              ? Array.from(new Set([...cur, ...Object.keys(mData.lastMessageReadBy).filter((k) => mData.lastMessageReadBy[k])]))
+              : { ...(cur || {}), ...mData.lastMessageReadBy };
+            this.peers[idx].lastMessageReadBy = mergedRead;
+            this.renderSidebarPeers();
+          }
+          if (this._rtSentReqs?.length) {
+            this.renderChatRequests(this._lastIncomingReqs || [], this._rtSentReqs);
           }
         }
         if (this.currentPeer?.uid === peerUid) {
           const existingAt = toMillis(this.currentPeer.lastMessageTime);
           if (rtAt >= existingAt || mData._cleared) {
             this.currentPeer = { ...this.currentPeer, ...metaPatch };
+          } else if (mData.lastMessageReadBy) {
+            const cur = this.currentPeer.lastMessageReadBy;
+            this.currentPeer.lastMessageReadBy = Array.isArray(cur)
+              ? Array.from(new Set([...cur, ...Object.keys(mData.lastMessageReadBy).filter((k) => mData.lastMessageReadBy[k])]))
+              : { ...(cur || {}), ...mData.lastMessageReadBy };
           }
         }
       });
@@ -428,6 +440,7 @@ const chatEngine = {
       }
     };
 
+    let fsPeersInit = false;
     const unsubFsPeers = onSnapshot(chatsQ, (snap) => {
       const chatPeers = [];
       snap.forEach((d) => {
@@ -440,7 +453,7 @@ const chatEngine = {
         const lastAt = data.lastMessageTime?.toDate ? data.lastMessageTime.toDate().getTime() : 0;
         const lastDelivered = Array.isArray(data.lastMessageDeliveredTo) ? data.lastMessageDeliveredTo : [];
 
-        if (this.chatInitialLoaded && lastAt > 0) {
+        if (fsPeersInit && lastAt > 0) {
           const prevAt = this.knownLastMsgMap[chatId] || 0;
           if (lastAt > prevAt && lastSender && lastSender !== me.uid) {
             if (this.currentChatId !== chatId) {
@@ -472,6 +485,7 @@ const chatEngine = {
           isTyping
         });
       });
+      fsPeersInit = true;
       this._fsPeers = chatPeers;
       mergeAllPeers();
     });
