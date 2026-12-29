@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=75';
-import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=75';
-import { customAuth, getChatId } from './auth.js?v=75';
+} from './firebase.js?v=76';
+import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=76';
+import { customAuth, getChatId } from './auth.js?v=76';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -1107,7 +1107,6 @@ const chatEngine = {
   renderSidebarPeers() {
     const list = document.getElementById('sidebar-chats-list');
     if (!list) return;
-    list.innerHTML = '';
     const q = (this.sidebarSearch || '').trim().toLowerCase();
     const tab = this.sidebarTab || 'all';
     const pinnedMap = this.userPrefs?.pinnedChats || {};
@@ -1132,21 +1131,27 @@ const chatEngine = {
       .sort((a, b) => {
         const pinDiff = (pinnedMap[b.uid] ? 1 : 0) - (pinnedMap[a.uid] ? 1 : 0);
         if (pinDiff !== 0) return pinDiff;
-        const getMs = (p) => {
-          const t = p.lastMessageTime;
-          if (!t) return p.lastMessage ? Date.now() : 0;
-          return typeof t.toDate === 'function' ? t.toDate().getTime() : new Date(t).getTime();
-        };
-        return getMs(b) - getMs(a);
+        const aHasMsg = Boolean(a.lastMessage);
+        const bHasMsg = Boolean(b.lastMessage);
+        const aMs = aHasMsg ? (toMillis(a.lastMessageTime) || 0) : 0;
+        const bMs = bHasMsg ? (toMillis(b.lastMessageTime) || 0) : 0;
+        if (bMs !== aMs) return bMs - aMs;
+        return String(a.uid || '').localeCompare(String(b.uid || ''));
       });
 
     if (sorted.length === 0) {
       list.innerHTML = this._peersLoaded
         ? '<p class="empty-state">No chats found</p>'
         : '<p class="empty-state">Loading chats...</p>';
+      this.renderWelcomeOnlineChips();
       return;
     }
 
+    const existingBtns = new Map();
+    list.querySelectorAll('.sidebar-chat-item[data-uid]').forEach((el) => existingBtns.set(el.dataset.uid, el));
+    list.querySelector('.empty-state')?.remove();
+
+    const desiredBtns = [];
     sorted.forEach((peer) => {
       const chatId = peer.chatId || getChatId(this.currentUser?.uid, peer.uid);
       const myUid = this.currentUser?.uid;
@@ -1171,13 +1176,11 @@ const chatEngine = {
         ? 0
         : (this.chatUnreadMap[chatId] || ((isIncomingUnread || manualUnreadMap[chatId]) ? 1 : 0));
       const isPinnedChat = Boolean(pinnedMap[peer.uid]);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `sidebar-chat-item ${this.currentPeer?.uid === peer.uid ? 'active' : ''}`;
+      const isActive = this.currentPeer?.uid === peer.uid;
       const preview = peer.isTyping
         ? 'typing...'
         : (effectiveLastMsg ? effectiveLastMsg : (peer.isOnline ? 'Online' : 'Say hello!'));
-      const timeStr = (!isClearedPreview && peer.lastMessageTime) ? this.formatSidebarTime(peer.lastMessageTime) : '';
+      const timeStr = (!isClearedPreview && effectiveLastMsg && peer.lastMessageTime) ? this.formatSidebarTime(peer.lastMessageTime) : '';
       let tickHtml = '';
       if (!peer.isTyping && effectiveLastMsg && peer.lastMessageSender === myUid) {
         const lastMs = typeof peer.lastSeen === 'number'
@@ -1192,23 +1195,36 @@ const chatEngine = {
         ? 'color:var(--accent);font-weight:600;'
         : (unread > 0 ? 'color:var(--text-main);font-weight:600;' : '');
       const displayName = this.getPeerName(peer);
-      btn.innerHTML = `
-        <div class="avatar-sm"></div>
-        <div class="sidebar-chat-meta">
-          <div class="sidebar-chat-row">
-            <span class="sidebar-chat-name">${isPinnedChat ? '<span class="sidebar-pin-badge" title="Pinned">📌</span>' : ''}${escapeHtml(displayName)}</span>
-            <span class="sidebar-chat-time">${escapeHtml(timeStr)}</span>
+      const rowSig = JSON.stringify([displayName, peer.dpUrl || '', peer.dpPrivacy || 'all', timeStr, preview, tickHtml, unread, isPinnedChat, isActive, previewStyle]);
+
+      let btn = existingBtns.get(peer.uid);
+      if (!btn || btn._voxoSidebarSig !== rowSig) {
+        if (!btn) {
+          btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.uid = peer.uid;
+        }
+        btn.className = `sidebar-chat-item ${isActive ? 'active' : ''}`;
+        btn.innerHTML = `
+          <div class="avatar-sm"></div>
+          <div class="sidebar-chat-meta">
+            <div class="sidebar-chat-row">
+              <span class="sidebar-chat-name">${isPinnedChat ? '<span class="sidebar-pin-badge" title="Pinned">📌</span>' : ''}${escapeHtml(displayName)}</span>
+              <span class="sidebar-chat-time">${escapeHtml(timeStr)}</span>
+            </div>
+            <div class="sidebar-chat-row">
+              <span class="sidebar-chat-preview" style="${previewStyle}">${tickHtml}${escapeHtml(preview)}</span>
+              ${unread > 0 ? `<span class="unread-badge">${unread}</span>` : ''}
+            </div>
           </div>
-          <div class="sidebar-chat-row">
-            <span class="sidebar-chat-preview" style="${previewStyle}">${tickHtml}${escapeHtml(preview)}</span>
-            ${unread > 0 ? `<span class="unread-badge">${unread}</span>` : ''}
-          </div>
-        </div>
-      `;
-      this.setAvatarContent(btn.querySelector('.avatar-sm'), displayName, peer.dpUrl, peer.dpPrivacy);
+        `;
+        this.setAvatarContent(btn.querySelector('.avatar-sm'), displayName, peer.dpUrl, peer.dpPrivacy);
+        btn._voxoSidebarSig = rowSig;
+      }
       btn.onclick = () => this.openChatWith(peer);
-      list.appendChild(btn);
+      desiredBtns.push(btn);
     });
+    list.replaceChildren(...desiredBtns);
     this.renderWelcomeOnlineChips();
   },
 
