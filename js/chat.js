@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=67';
-import { cloudinaryConfig } from './firebase-config.js?v=67';
-import { customAuth, getChatId } from './auth.js?v=67';
+} from './firebase.js?v=68';
+import { cloudinaryConfig } from './firebase-config.js?v=68';
+import { customAuth, getChatId } from './auth.js?v=68';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -140,6 +140,31 @@ const chatEngine = {
   knownLastMsgMap: {},
   pendingMediaFile: null,
   presenceTimer: null,
+  sidebarTab: 'all',
+  userPrefs: {
+    pinnedChats: {},
+    starredMessages: {},
+    manualUnread: {},
+    autoClearClipboard: false
+  },
+  myProfile: { dpUrl: '', dpPrivacy: 'all' },
+
+  setAvatarContent(el, name, dpUrl, dpPrivacy) {
+    if (!el) return;
+    const initial = (name || 'U').charAt(0).toUpperCase();
+    const canShow = Boolean(dpUrl && isAllowedMediaUrl(dpUrl) && dpPrivacy !== 'nobody');
+    if (canShow) {
+      el.innerHTML = '';
+      const img = document.createElement('img');
+      img.className = 'avatar-img';
+      img.src = dpUrl;
+      img.alt = name || 'User';
+      img.onerror = () => { el.textContent = initial; };
+      el.appendChild(img);
+    } else {
+      el.textContent = initial;
+    }
+  },
 
   init() {
     this.bindUIEvents();
@@ -193,8 +218,48 @@ const chatEngine = {
     this.listenPeers();
     this.listenPeerAliases();
     this.listenClearedChats();
+    this.listenUserPrefs();
+    this.listenSelfProfile();
     this.listenChatRequests();
     this.listenSelfSecurity();
+  },
+
+  listenUserPrefs() {
+    if (this.unsubUserPrefs) this.unsubUserPrefs();
+    const me = this.currentUser;
+    if (!me) return;
+    this.unsubUserPrefs = rtdbOnValue(rtdbRef(rtdb, `rtUserPrefs/${me.uid}`), (snap) => {
+      const val = snap.val() || {};
+      this.userPrefs = {
+        pinnedChats: val.pinnedChats || {},
+        starredMessages: val.starredMessages || {},
+        manualUnread: val.manualUnread || {},
+        autoClearClipboard: Boolean(val.autoClearClipboard)
+      };
+      const chk = document.getElementById('auto-clear-clipboard-chk');
+      if (chk) chk.checked = this.userPrefs.autoClearClipboard;
+      this.updatePinChatButton();
+      this.renderSidebarPeers();
+      if (this.currentChatId && this.messages.length) this.renderMessages();
+    });
+  },
+
+  listenSelfProfile() {
+    if (this.unsubSelfProfile) this.unsubSelfProfile();
+    const me = this.currentUser;
+    if (!me) return;
+    this.unsubSelfProfile = rtdbOnValue(rtdbRef(rtdb, `rtProfiles/${me.uid}`), (snap) => {
+      const val = snap.val() || {};
+      this.myProfile = {
+        dpUrl: val.dpUrl || '',
+        dpPrivacy: val.dpPrivacy || 'all'
+      };
+      const myName = me.displayName || 'User';
+      this.setAvatarContent(document.getElementById('my-avatar'), myName, this.myProfile.dpUrl, 'all');
+      this.setAvatarContent(document.getElementById('my-dp-preview'), myName, this.myProfile.dpUrl, 'all');
+      const sel = document.getElementById('dp-privacy-select');
+      if (sel) sel.value = this.myProfile.dpPrivacy;
+    });
   },
 
   listenClearedChats() {
@@ -265,6 +330,9 @@ const chatEngine = {
     this.chatInitialLoaded = false;
     this._peersLoaded = false;
     this._clearedAtMap = {};
+    this.sidebarTab = 'all';
+    this.userPrefs = { pinnedChats: {}, starredMessages: {}, manualUnread: {}, autoClearClipboard: false };
+    this.myProfile = { dpUrl: '', dpPrivacy: 'all' };
     this.clearReplyOrEdit();
     this.cleanupListeners();
     document.querySelectorAll('dialog[open]').forEach((d) => d.close());
@@ -283,6 +351,8 @@ const chatEngine = {
     if (this.unsubUsers) { this.unsubUsers(); this.unsubUsers = null; }
     if (this.unsubAliases) { this.unsubAliases(); this.unsubAliases = null; }
     if (this.unsubClearedAll) { this.unsubClearedAll(); this.unsubClearedAll = null; }
+    if (this.unsubUserPrefs) { this.unsubUserPrefs(); this.unsubUserPrefs = null; }
+    if (this.unsubSelfProfile) { this.unsubSelfProfile(); this.unsubSelfProfile = null; }
     if (this.unsubRequests) { this.unsubRequests(); this.unsubRequests = null; }
     if (this.unsubSelf) { this.unsubSelf(); this.unsubSelf = null; }
     if (this.unsubChat) { this.unsubChat(); this.unsubChat = null; }
@@ -435,12 +505,18 @@ const chatEngine = {
       });
       const u5 = rtdbOnValue(rtdbRef(rtdb, `rtProfiles/${peerUid}`), (profSnap) => {
         const prof = profSnap.val();
-        if (!prof?.displayName) return;
+        if (!prof) return;
         const idx = this.peers.findIndex((p) => p.uid === peerUid);
-        if (idx >= 0) this.peers[idx].displayName = prof.displayName;
+        if (idx >= 0) {
+          if (prof.displayName) this.peers[idx].displayName = prof.displayName;
+          this.peers[idx].dpUrl = prof.dpUrl || '';
+          this.peers[idx].dpPrivacy = prof.dpPrivacy || 'all';
+        }
         this.renderSidebarPeers();
         if (this.currentPeer?.uid === peerUid) {
-          this.currentPeer.displayName = prof.displayName;
+          if (prof.displayName) this.currentPeer.displayName = prof.displayName;
+          this.currentPeer.dpUrl = prof.dpUrl || '';
+          this.currentPeer.dpPrivacy = prof.dpPrivacy || 'all';
           this.updatePeerHeader(this.currentPeer);
         }
       });
@@ -888,12 +964,27 @@ const chatEngine = {
     if (!list) return;
     list.innerHTML = '';
     const q = (this.sidebarSearch || '').trim().toLowerCase();
+    const tab = this.sidebarTab || 'all';
+    const pinnedMap = this.userPrefs?.pinnedChats || {};
+    const manualUnreadMap = this.userPrefs?.manualUnread || {};
     const sorted = [...this.peers]
       .filter((p) => {
         const dName = this.getPeerName(p).toLowerCase();
-        return !q || dName.includes(q) || (p.username || '').toLowerCase().includes(q) || (p.lastMessage || '').toLowerCase().includes(q);
+        const matchesSearch = !q || dName.includes(q) || (p.username || '').toLowerCase().includes(q) || (p.lastMessage || '').toLowerCase().includes(q);
+        if (!matchesSearch) return false;
+        if (tab === 'pinned') return Boolean(pinnedMap[p.uid]);
+        if (tab === 'unread') {
+          const cid = p.chatId || getChatId(this.currentUser?.uid, p.uid);
+          const myUid = this.currentUser?.uid;
+          const isSent = Boolean(p.lastMessageSender && p.lastMessageSender === myUid);
+          const hasUnread = Boolean(manualUnreadMap[cid]) || (this.chatUnreadMap[cid] > 0) || (!isSent && p.lastMessage && !hasUid(p.lastMessageReadBy, myUid));
+          return hasUnread;
+        }
+        return true;
       })
       .sort((a, b) => {
+        const pinDiff = (pinnedMap[b.uid] ? 1 : 0) - (pinnedMap[a.uid] ? 1 : 0);
+        if (pinDiff !== 0) return pinDiff;
         const getMs = (p) => {
           const t = p.lastMessageTime;
           if (!t) return p.lastMessage ? Date.now() : 0;
@@ -929,7 +1020,10 @@ const chatEngine = {
         peer.lastMessageSender &&
         !hasUid(peer.lastMessageReadBy, myUid)
       );
-      const unread = (isCurrentlyOpen || isSentByMe) ? 0 : (this.chatUnreadMap[chatId] || (isIncomingUnread ? 1 : 0));
+      const unread = (isCurrentlyOpen || (isSentByMe && !manualUnreadMap[chatId]))
+        ? 0
+        : (this.chatUnreadMap[chatId] || ((isIncomingUnread || manualUnreadMap[chatId]) ? 1 : 0));
+      const isPinnedChat = Boolean(pinnedMap[peer.uid]);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `sidebar-chat-item ${this.currentPeer?.uid === peer.uid ? 'active' : ''}`;
@@ -952,10 +1046,10 @@ const chatEngine = {
         : (unread > 0 ? 'color:var(--text-main);font-weight:600;' : '');
       const displayName = this.getPeerName(peer);
       btn.innerHTML = `
-        <div class="avatar-sm">${escapeHtml(displayName.charAt(0).toUpperCase())}</div>
+        <div class="avatar-sm"></div>
         <div class="sidebar-chat-meta">
           <div class="sidebar-chat-row">
-            <span class="sidebar-chat-name">${escapeHtml(displayName)}</span>
+            <span class="sidebar-chat-name">${isPinnedChat ? '<span class="sidebar-pin-badge" title="Pinned">📌</span>' : ''}${escapeHtml(displayName)}</span>
             <span class="sidebar-chat-time">${escapeHtml(timeStr)}</span>
           </div>
           <div class="sidebar-chat-row">
@@ -964,6 +1058,7 @@ const chatEngine = {
           </div>
         </div>
       `;
+      this.setAvatarContent(btn.querySelector('.avatar-sm'), displayName, peer.dpUrl, peer.dpPrivacy);
       btn.onclick = () => this.openChatWith(peer);
       list.appendChild(btn);
     });
@@ -997,7 +1092,13 @@ const chatEngine = {
     const statusEl = document.getElementById('peer-status');
     const displayName = this.getPeerName(peer);
     if (nameEl) nameEl.textContent = displayName;
-    if (avatarEl) avatarEl.textContent = displayName.charAt(0).toUpperCase();
+    if (avatarEl) {
+      if (peer.isSelf) {
+        avatarEl.textContent = '★';
+      } else {
+        this.setAvatarContent(avatarEl, displayName, peer.dpUrl, peer.dpPrivacy);
+      }
+    }
     if (statusEl) {
       const lastMs = typeof peer.lastSeen === 'number'
         ? peer.lastSeen
@@ -1029,9 +1130,13 @@ const chatEngine = {
     this.currentPeer = peer;
     this.updatePeerHeader(peer);
 
-    const chatId = getChatId(me.uid, peer.uid);
+    const chatId = peer.chatId || getChatId(me.uid, peer.uid);
     this.currentChatId = chatId;
     delete this.chatUnreadMap[chatId];
+    if (this.userPrefs?.manualUnread?.[chatId]) {
+      rtdbRemove(rtdbRef(rtdb, `rtUserPrefs/${me.uid}/manualUnread/${chatId}`)).catch(() => {});
+    }
+    this.updatePinChatButton();
     this.renderSidebarPeers();
 
     if (this.unsubChat) {
@@ -1234,12 +1339,14 @@ const chatEngine = {
       const isRead = isSent && !msg.deleted && !isPending && Boolean(peerUid && hasUid(msg.readBy, peerUid));
       const isDelivered = isSent && !msg.deleted && (isRead || (!isPending && (isPeerOnlineFresh || Boolean(peerUid && hasUid(msg.deliveredTo, peerUid)))));
       const isViewedByMe = Boolean(msg.viewOnce && hasUid(msg.viewedBy, myUid));
+      const isStarred = Boolean(this.userPrefs?.starredMessages?.[`${this.currentChatId}_${msg.id}`]);
       const timeStr = this.formatTime(msg.timestamp || msg.clientTime);
       const sig = JSON.stringify([
         msg.text || '',
         Boolean(msg.deleted),
         Boolean(msg.edited),
         Boolean(msg.pinned),
+        isStarred,
         Boolean(msg.viewOnce),
         isViewedByMe,
         msg.mediaUrl || '',
@@ -1336,6 +1443,7 @@ const chatEngine = {
       const meta = document.createElement('div');
       meta.className = 'msg-meta';
       const flags = [
+        isStarred && !msg.deleted ? '★' : '',
         msg.pinned && !msg.deleted ? '📌' : '',
         msg.edited && !msg.deleted ? 'edited' : '',
         timeStr
@@ -2150,6 +2258,142 @@ const chatEngine = {
     }
   },
 
+  updatePinChatButton() {
+    const btn = document.getElementById('pin-chat-btn');
+    if (!btn) return;
+    const isPinned = Boolean(this.currentPeer && this.userPrefs?.pinnedChats?.[this.currentPeer.uid]);
+    btn.classList.toggle('active', isPinned);
+  },
+
+  async togglePinChat() {
+    const me = this.currentUser;
+    const peer = this.currentPeer;
+    if (!me || !peer || peer.isSelf) return;
+    const isPinned = Boolean(this.userPrefs?.pinnedChats?.[peer.uid]);
+    try {
+      if (isPinned) {
+        await rtdbRemove(rtdbRef(rtdb, `rtUserPrefs/${me.uid}/pinnedChats/${peer.uid}`));
+        showToast('Chat unpinned');
+      } else {
+        await rtdbSet(rtdbRef(rtdb, `rtUserPrefs/${me.uid}/pinnedChats/${peer.uid}`), true);
+        showToast('Chat pinned to top!');
+      }
+    } catch {
+      showToast('Failed to update pin');
+    }
+  },
+
+  async markCurrentChatUnread() {
+    const me = this.currentUser;
+    const chatId = this.currentChatId;
+    if (!me || !chatId) return;
+    try {
+      await rtdbSet(rtdbRef(rtdb, `rtUserPrefs/${me.uid}/manualUnread/${chatId}`), true);
+      this.closeChat();
+      showToast('Marked as unread');
+    } catch {
+      showToast('Failed to mark unread');
+    }
+  },
+
+  openSavedMessages() {
+    const me = this.currentUser;
+    if (!me) return;
+    this.openChatWith({
+      uid: me.uid,
+      username: 'Saved Messages',
+      displayName: 'Saved Messages',
+      chatId: `self_${me.uid}`,
+      isSelf: true
+    });
+  },
+
+  async toggleStarMessage(msgId) {
+    const me = this.currentUser;
+    const chatId = this.currentChatId;
+    const msg = this.messages.find((m) => m.id === msgId);
+    if (!me || !chatId || !msg || msg.deleted) return;
+    const key = `${chatId}_${msgId}`;
+    const isStarred = Boolean(this.userPrefs?.starredMessages?.[key]);
+    try {
+      if (isStarred) {
+        await rtdbRemove(rtdbRef(rtdb, `rtUserPrefs/${me.uid}/starredMessages/${key}`));
+        showToast('Removed from Starred');
+      } else {
+        await rtdbSet(rtdbRef(rtdb, `rtUserPrefs/${me.uid}/starredMessages/${key}`), {
+          chatId,
+          msgId,
+          senderName: msg.senderName || 'User',
+          text: msg.text || (msg.mediaType ? `[${msg.mediaType}]` : ''),
+          timestamp: Date.now()
+        });
+        showToast('Message starred!');
+      }
+    } catch {
+      showToast('Failed to star message');
+    }
+  },
+
+  openStarredModal() {
+    const list = document.getElementById('starred-list');
+    const empty = document.getElementById('starred-empty');
+    if (!list || !empty) return;
+    const items = Object.values(this.userPrefs?.starredMessages || {})
+      .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+    list.innerHTML = '';
+    empty.classList.toggle('hidden', items.length > 0);
+    items.forEach((item) => {
+      const li = document.createElement('li');
+      li.innerHTML = `<strong>${escapeHtml(item.senderName || 'User')}:</strong> ${escapeHtml(item.text || '')}`;
+      li.onclick = () => {
+        document.getElementById('starred-modal')?.close();
+        const peer = this.peers.find((p) => (p.chatId || getChatId(this.currentUser?.uid, p.uid)) === item.chatId);
+        if (peer) {
+          this.openChatWith(peer).then(() => setTimeout(() => this.scrollToMessage(item.msgId), 250));
+        } else if (item.chatId === `self_${this.currentUser?.uid}`) {
+          this.openSavedMessages();
+        }
+      };
+      list.appendChild(li);
+    });
+    document.getElementById('starred-modal')?.showModal();
+  },
+
+  async uploadProfileDp(file) {
+    const me = this.currentUser;
+    if (!me || !file || !file.type?.startsWith('image/')) return;
+    showToast('Uploading profile photo...');
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('upload_preset', cloudinaryConfig.uploadPreset);
+      const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudinaryConfig.cloudName}/image/upload`, {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json();
+      if (!data.secure_url || !isAllowedMediaUrl(data.secure_url)) {
+        showToast('DP upload failed');
+        return;
+      }
+      await rtdbUpdate(rtdbRef(rtdb, `rtProfiles/${me.uid}`), { dpUrl: data.secure_url });
+      showToast('Profile photo updated!');
+    } catch {
+      showToast('DP upload error');
+    }
+  },
+
+  async removeProfileDp() {
+    const me = this.currentUser;
+    if (!me) return;
+    try {
+      await rtdbUpdate(rtdbRef(rtdb, `rtProfiles/${me.uid}`), { dpUrl: '' });
+      showToast('Profile photo removed');
+    } catch {
+      showToast('Failed to remove photo');
+    }
+  },
+
   openForwardModal(msgId) {
     const msg = this.messages.find((m) => m.id === msgId);
     if (!msg || msg.deleted || msg.viewOnce) {
@@ -2718,12 +2962,58 @@ const chatEngine = {
       btn.addEventListener('click', () => {
         this.toggleDrawer(false);
         const target = btn.dataset.screen;
+        if (target === 'starred') this.openStarredModal();
         if (target === 'pinned') this.openPinnedModal();
         if (target === 'search') document.getElementById('search-modal').showModal();
         if (target === 'settings') {
           document.getElementById('settings-modal').showModal();
         }
       });
+    });
+
+    document.getElementById('saved-messages-btn')?.addEventListener('click', () => this.openSavedMessages());
+    document.getElementById('drawer-saved-btn')?.addEventListener('click', () => {
+      this.toggleDrawer(false);
+      this.openSavedMessages();
+    });
+    document.getElementById('pin-chat-btn')?.addEventListener('click', () => this.togglePinChat());
+    document.getElementById('mark-unread-btn')?.addEventListener('click', () => this.markCurrentChatUnread());
+
+    document.querySelectorAll('#sidebar-tabs .sidebar-tab').forEach((tabBtn) => {
+      tabBtn.addEventListener('click', () => {
+        document.querySelectorAll('#sidebar-tabs .sidebar-tab').forEach((b) => {
+          b.classList.remove('active');
+          b.setAttribute('aria-selected', 'false');
+        });
+        tabBtn.classList.add('active');
+        tabBtn.setAttribute('aria-selected', 'true');
+        this.sidebarTab = tabBtn.dataset.tab || 'all';
+        this.renderSidebarPeers();
+      });
+    });
+
+    document.getElementById('my-dp-upload-btn')?.addEventListener('click', () => {
+      document.getElementById('my-dp-file')?.click();
+    });
+    document.getElementById('my-dp-file')?.addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (f) this.uploadProfileDp(f);
+      e.target.value = '';
+    });
+    document.getElementById('my-dp-remove-btn')?.addEventListener('click', () => this.removeProfileDp());
+    document.getElementById('dp-privacy-select')?.addEventListener('change', (e) => {
+      const me = this.currentUser;
+      if (!me) return;
+      rtdbUpdate(rtdbRef(rtdb, `rtProfiles/${me.uid}`), { dpPrivacy: e.target.value || 'all' })
+        .then(() => showToast('DP privacy updated'))
+        .catch(() => {});
+    });
+    document.getElementById('auto-clear-clipboard-chk')?.addEventListener('change', (e) => {
+      const me = this.currentUser;
+      if (!me) return;
+      rtdbSet(rtdbRef(rtdb, `rtUserPrefs/${me.uid}/autoClearClipboard`), Boolean(e.target.checked))
+        .then(() => showToast(e.target.checked ? 'Auto-clear clipboard ON (30s)' : 'Auto-clear clipboard OFF'))
+        .catch(() => {});
     });
 
     document.getElementById('new-chat-btn')?.addEventListener('click', () => {
@@ -2784,10 +3074,19 @@ const chatEngine = {
         if (action === 'copy') {
           const msg = this.messages.find((m) => m.id === msgId);
           if (msg?.text) {
-            navigator.clipboard?.writeText(msg.text).then(() => showToast('Copied!')).catch(() => {});
+            navigator.clipboard?.writeText(msg.text).then(() => {
+              showToast(this.userPrefs?.autoClearClipboard ? 'Copied! (Clears in 30s)' : 'Copied!');
+              if (this.userPrefs?.autoClearClipboard) {
+                clearTimeout(this._clipClearTimer);
+                this._clipClearTimer = setTimeout(() => {
+                  navigator.clipboard?.writeText('').catch(() => {});
+                }, 30000);
+              }
+            }).catch(() => {});
           }
         }
         if (action === 'react') this.openReactionPicker(msgId);
+        if (action === 'star') this.toggleStarMessage(msgId);
         if (action === 'pin') this.togglePin(msgId);
         if (action === 'edit') this.startEdit(msgId);
         if (action === 'delete') this.deleteMessage(msgId);

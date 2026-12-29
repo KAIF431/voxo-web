@@ -105,6 +105,11 @@
               <span class="sidebar-title">Voxo</span>
             </div>
             <div style="display:flex;gap:4px;">
+              <button type="button" class="btn-icon" id="saved-messages-btn" aria-label="Saved Messages" title="Saved Messages (Personal Notes)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+                </svg>
+              </button>
               <button type="button" class="btn-icon" id="new-chat-btn" aria-label="Start 1-to-1 chat" title="Start Chat by Username">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
@@ -123,6 +128,11 @@
           </div>
           <div class="sidebar-search-bar">
             <input type="text" id="sidebar-search-input" name="voxo_chat_filter" placeholder="Search chats..." aria-label="Search chats" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')">
+          </div>
+          <div class="sidebar-tabs" id="sidebar-tabs" role="tablist" aria-label="Chat filters">
+            <button type="button" class="sidebar-tab active" data-tab="all" role="tab" aria-selected="true">All</button>
+            <button type="button" class="sidebar-tab" data-tab="unread" role="tab" aria-selected="false">Unread</button>
+            <button type="button" class="sidebar-tab" data-tab="pinned" role="tab" aria-selected="false">Pinned</button>
           </div>
           <div class="sidebar-requests hidden" id="sidebar-requests"></div>
           <div class="sidebar-list" id="sidebar-chats-list"></div>
@@ -172,6 +182,18 @@
         </div>
 
         <div class="chat-header-actions">
+          <button type="button" class="btn-icon" id="pin-chat-btn" aria-label="Pin chat to top" title="Pin / Unpin Chat">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 17v5"></path>
+              <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path>
+            </svg>
+          </button>
+          <button type="button" class="btn-icon" id="mark-unread-btn" aria-label="Mark as unread" title="Mark as Unread">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+              <polyline points="22,6 12,13 2,6"></polyline>
+            </svg>
+          </button>
           <button type="button" class="btn-icon" id="privacy-btn" aria-label="Privacy Shield (Alt+P)" title="Office Privacy Shield (Alt+P)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
@@ -287,6 +309,8 @@
         </div>
         <nav class="drawer-nav">
           <ul>
+            <li><button type="button" class="drawer-item" id="drawer-saved-btn">Saved Messages</button></li>
+            <li><button type="button" class="drawer-item" data-screen="starred">Starred Messages</button></li>
             <li><button type="button" class="drawer-item" data-screen="pinned">Pinned Messages</button></li>
             <li><button type="button" class="drawer-item" data-screen="search">Search Messages</button></li>
             <li><button type="button" class="drawer-item" id="header-theme-btn">Switch Light / Dark Theme</button></li>
@@ -356,12 +380,40 @@
         </header>
         <div class="modal-body">
           <section class="settings-section">
+            <h3>Profile Photo (DP)</h3>
+            <div class="dp-settings-row">
+              <div class="avatar-md" id="my-dp-preview">M</div>
+              <div style="display:flex;flex-direction:column;gap:6px;flex:1;">
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <input type="file" id="my-dp-file" accept="image/*" hidden>
+                  <button type="button" class="btn btn-primary btn-sm" id="my-dp-upload-btn">Upload Photo</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="my-dp-remove-btn">Remove</button>
+                </div>
+                <label style="font-size:12px;color:var(--text-muted);display:flex;align-items:center;gap:6px;">
+                  <span>Who can see DP:</span>
+                  <select id="dp-privacy-select" style="padding:4px 8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);font-size:12px;">
+                    <option value="all">Everyone</option>
+                    <option value="contacts">Contacts Only</option>
+                    <option value="nobody">Nobody</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+          </section>
+          <section class="settings-section">
             <h3>Theme</h3>
             <div class="theme-options">
               <label class="theme-option"><input type="radio" name="theme" value="light" checked><span>Light</span></label>
               <label class="theme-option"><input type="radio" name="theme" value="dark"><span>Dark</span></label>
               <label class="theme-option"><input type="radio" name="theme" value="system"><span>System</span></label>
             </div>
+          </section>
+          <section class="settings-section">
+            <h3>Privacy & Clipboard</h3>
+            <label class="view-once-toggle" style="margin-bottom:4px;">
+              <input type="checkbox" id="auto-clear-clipboard-chk">
+              <span>Auto-clear copied text after 30s</span>
+            </label>
           </section>
           <section class="settings-section">
             <h3>Account Security</h3>
@@ -379,6 +431,22 @@
             <h3>About</h3>
             <p class="app-info">Voxo v1.0.0 — Private 1-to-1 Chat PWA</p>
           </section>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Starred Messages Modal -->
+    <dialog class="modal" id="starred-modal" aria-labelledby="starred-title">
+      <div class="modal-card">
+        <header class="modal-header">
+          <h2 id="starred-title">Starred Messages</h2>
+          <button type="button" class="btn-icon modal-close-btn" data-close="starred-modal" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </header>
+        <div class="modal-body">
+          <ul class="pinned-list" id="starred-list"></ul>
+          <p class="empty-state hidden" id="starred-empty">No starred messages</p>
         </div>
       </div>
     </dialog>
@@ -510,6 +578,7 @@
       <button type="button" class="context-menu-item" data-action="forward" role="menuitem">Forward</button>
       <button type="button" class="context-menu-item" data-action="copy" role="menuitem">Copy Text</button>
       <button type="button" class="context-menu-item" data-action="react" role="menuitem">React</button>
+      <button type="button" class="context-menu-item" data-action="star" role="menuitem">Star / Unstar</button>
       <button type="button" class="context-menu-item" data-action="pin" role="menuitem">Pin / Unpin</button>
       <button type="button" class="context-menu-item" data-action="edit" role="menuitem">Edit</button>
       <button type="button" class="context-menu-item danger" data-action="delete" role="menuitem">Delete for Everyone</button>
@@ -536,6 +605,6 @@
     <div class="toast hidden" id="toast" popover="manual" role="status" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=67"></script></script></script></script></script></script></script></script></script></script>
+  <script type="module" src="./js/app.js?v=68"></script>
 </body>
 </html>
