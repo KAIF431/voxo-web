@@ -151,27 +151,11 @@
         <div class="chat-main-pane">
       <!-- Welcome / Closed Chat State -->
       <div class="chat-welcome" id="chat-welcome">
-        <div class="welcome-card welcome-dashboard">
-          <img src="./icon-192.png" alt="Voxo" width="52" height="52" class="welcome-logo">
+        <div class="welcome-card">
+          <img src="./icon-192.png" alt="Voxo" width="64" height="64" class="welcome-logo">
           <h2>Voxo</h2>
-          <p>Private, real-time space — select a chat or jump right in.</p>
-          <div class="welcome-stats-grid" id="welcome-stats-grid">
-            <div class="welcome-stat-card"><strong id="stat-chats-count">0</strong><span>Chats</span></div>
-            <div class="welcome-stat-card"><strong id="stat-unread-count">0</strong><span>Unread</span></div>
-            <div class="welcome-stat-card"><strong id="stat-online-count">0</strong><span>Online</span></div>
-            <div class="welcome-stat-card"><strong id="stat-starred-count">0</strong><span>Starred</span></div>
-          </div>
           <div class="welcome-online-chips hidden" id="welcome-online-chips"></div>
-          <div class="welcome-unread-list hidden" id="welcome-unread-list"></div>
-          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:4px;">
-            <button type="button" class="btn btn-primary btn-sm" id="welcome-new-chat-btn">+ New Conversation</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="welcome-saved-btn">Saved Notes</button>
-          </div>
-          <div class="welcome-shortcuts">
-            <span><kbd>Alt+P</kbd> Privacy Shield</span>
-            <span><kbd>Ctrl+V</kbd> Paste Photo</span>
-            <span><kbd>Esc</kbd> Close Chat</span>
-          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="welcome-new-chat-btn">+ New Conversation</button>
         </div>
       </div>
 
@@ -768,6 +752,6 @@
     <div class="toast hidden" id="toast" popover="manual" role="status" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=80"></script>
+  <script type="module" src="./js/app.js?v=81"></script>
 </body>
 </html>
