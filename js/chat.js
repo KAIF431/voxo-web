@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=85';
-import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=85';
-import { customAuth, getChatId } from './auth.js?v=85';
+} from './firebase.js?v=86';
+import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=86';
+import { customAuth, getChatId } from './auth.js?v=86';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -209,6 +209,20 @@ const chatEngine = {
       this._localReadTs = JSON.parse(localStorage.getItem(`voxo_read_ts_${user.uid}`) || '{}');
     } catch { this._localReadTs = {}; }
     try {
+      const cachedPrefs = JSON.parse(localStorage.getItem(`voxo_user_prefs_${user.uid}`) || 'null');
+      if (cachedPrefs && typeof cachedPrefs === 'object') {
+        this.userPrefs = {
+          pinnedChats: cachedPrefs.pinnedChats || {},
+          starredMessages: cachedPrefs.starredMessages || {},
+          manualUnread: cachedPrefs.manualUnread || {},
+          autoClearClipboard: Boolean(cachedPrefs.autoClearClipboard),
+          mutedChats: cachedPrefs.mutedChats || {},
+          chatThemes: cachedPrefs.chatThemes || {},
+          scheduledMessages: cachedPrefs.scheduledMessages || {}
+        };
+      }
+    } catch {}
+    try {
       const cachedPeers = JSON.parse(localStorage.getItem(`voxo_peers_cache_${user.uid}`) || '[]');
       if (Array.isArray(cachedPeers) && cachedPeers.length > 0) {
         this.peers = cachedPeers.map((p) => ({
@@ -290,6 +304,9 @@ const chatEngine = {
         chatThemes: val.chatThemes || {},
         scheduledMessages: val.scheduledMessages || {}
       };
+      try {
+        localStorage.setItem(`voxo_user_prefs_${me.uid}`, JSON.stringify(this.userPrefs));
+      } catch {}
       const chk = document.getElementById('auto-clear-clipboard-chk');
       if (chk) chk.checked = this.userPrefs.autoClearClipboard;
       this.applyChatTheme(this.currentChatId);
@@ -560,12 +577,14 @@ const chatEngine = {
           if (rtAt >= existingAt || mData._cleared) {
             this.peers[idx] = { ...this.peers[idx], ...metaPatch };
             this.renderSidebarPeers();
+            this.savePeersCache();
           } else if (mData.lastMessageReadBy) {
             const cur = this.peers[idx].lastMessageReadBy;
             const mergedRead = Array.isArray(cur)
               ? Array.from(new Set([...cur, ...Object.keys(mData.lastMessageReadBy).filter((k) => mData.lastMessageReadBy[k])]))
               : { ...(cur || {}), ...mData.lastMessageReadBy };
             this.peers[idx].lastMessageReadBy = mergedRead;
+            this.savePeersCache();
             this.renderSidebarPeers();
           }
           if (this._rtSentReqs?.length) {
@@ -656,22 +675,7 @@ const chatEngine = {
         return base;
       });
       this.renderSidebarPeers();
-      try {
-        if (this.currentUser?.uid && this.peers.length > 0) {
-          const slim = this.peers.map((p) => ({
-            uid: p.uid,
-            chatId: p.chatId,
-            username: p.username,
-            displayName: p.displayName || '',
-            lastMessage: p.lastMessage || '',
-            lastMessageSender: p.lastMessageSender || '',
-            lastMessageReadBy: p.lastMessageReadBy || {},
-            lastMessageTime: toMillis(p.lastMessageTime) || null,
-            _rtMetaAt: Number(p._rtMetaAt || toMillis(p.lastMessageTime) || 0)
-          }));
-          localStorage.setItem(`voxo_peers_cache_${this.currentUser.uid}`, JSON.stringify(slim));
-        }
-      } catch {}
+      this.savePeersCache();
       if (this._rtSentReqs?.length) {
         this.renderChatRequests(this._lastIncomingReqs || [], this._rtSentReqs);
       }
@@ -1110,6 +1114,28 @@ const chatEngine = {
       });
       this.renderSidebarPeers();
     });
+  },
+
+  savePeersCache() {
+    try {
+      if (!this.currentUser?.uid || !this.peers?.length) return;
+      const slim = this.peers.map((p) => ({
+        uid: p.uid,
+        chatId: p.chatId,
+        username: p.username,
+        displayName: p.displayName || '',
+        dpUrl: p.dpUrl || '',
+        dpPrivacy: p.dpPrivacy || 'all',
+        bio: p.bio || '',
+        lastMessage: p.lastMessage || '',
+        lastMessageSender: p.lastMessageSender || '',
+        lastMessageReadBy: p.lastMessageReadBy || {},
+        lastMessageDeliveredTo: p.lastMessageDeliveredTo || {},
+        lastMessageTime: toMillis(p.lastMessageTime) || null,
+        _rtMetaAt: Number(p._rtMetaAt || toMillis(p.lastMessageTime) || 0)
+      }));
+      localStorage.setItem(`voxo_peers_cache_${this.currentUser.uid}`, JSON.stringify(slim));
+    } catch {}
   },
 
   renderSidebarPeers() {
