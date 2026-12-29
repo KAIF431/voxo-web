@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=76';
-import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=76';
-import { customAuth, getChatId } from './auth.js?v=76';
+} from './firebase.js?v=77';
+import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=77';
+import { customAuth, getChatId } from './auth.js?v=77';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -1387,6 +1387,7 @@ const chatEngine = {
     this.renderedMsgIds = new Set();
     this.initialLoaded = false;
     this.firstRenderForChat = true;
+    this._autoScrollUntil = Date.now() + 2500;
     this._clearedAt = 0;
     this.clearReplyOrEdit();
     const inputEl = document.getElementById('message-input');
@@ -1481,7 +1482,7 @@ const chatEngine = {
         }
       }
       this.renderMessages();
-      if (this._fsLoaded && this._rtLoaded) {
+      if (this._fsLoaded && this._rtLoaded && this.messages.length > 0) {
         this.firstRenderForChat = false;
       }
       this.renderSidebarPeers();
@@ -1537,7 +1538,7 @@ const chatEngine = {
       return;
     }
 
-    const wasNearBottom = this.firstRenderForChat || (container.scrollHeight - container.scrollTop - container.clientHeight < 140);
+    const wasNearBottom = this.firstRenderForChat || Date.now() < (this._autoScrollUntil || 0) || (container.scrollHeight - container.scrollTop - container.clientHeight < 160);
     const myUid = this.currentUser?.uid;
     const peerUid = this.currentPeer?.uid;
     const lastMs = typeof this.currentPeer?.lastSeen === 'number'
@@ -1671,7 +1672,9 @@ const chatEngine = {
             img.alt = 'Shared photo';
             img.loading = 'lazy';
             img.onload = () => {
-              if (wasNearBottom) container.scrollTop = container.scrollHeight;
+              if (wasNearBottom || Date.now() < (this._autoScrollUntil || 0)) {
+                container.scrollTop = container.scrollHeight;
+              }
             };
             img.onclick = () => this.openMediaPreview(msg.mediaUrl, 'image');
             mediaWrap.appendChild(img);
@@ -3878,6 +3881,8 @@ const chatEngine = {
     // Scroll to bottom button
     const container = document.getElementById('messages-container');
     const scrollBtn = document.getElementById('scroll-bottom-btn');
+    container?.addEventListener('wheel', () => { this._autoScrollUntil = 0; }, { passive: true });
+    container?.addEventListener('touchstart', () => { this._autoScrollUntil = 0; }, { passive: true });
     container?.addEventListener('scroll', () => {
       const dist = container.scrollHeight - container.scrollTop - container.clientHeight;
       scrollBtn.classList.toggle('hidden', dist < 180);
