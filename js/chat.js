@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=70';
-import { cloudinaryConfig } from './firebase-config.js?v=70';
-import { customAuth, getChatId } from './auth.js?v=70';
+} from './firebase.js?v=71';
+import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=71';
+import { customAuth, getChatId } from './auth.js?v=71';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -228,6 +228,9 @@ const chatEngine = {
     this.listenChatRequests();
     this.listenSelfSecurity();
     this.startScheduleChecker();
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      this.registerWebPush();
+    }
   },
 
   startScheduleChecker() {
@@ -345,6 +348,7 @@ const chatEngine = {
 
   listenSelfSecurity() {
     if (this.unsubSelf) this.unsubSelf();
+    if (this.unsubSelfRtdb) this.unsubSelfRtdb();
     const me = this.currentUser;
     if (!me) return;
     this.unsubSelf = onSnapshot(doc(db, 'users', me.uid), (snap) => {
@@ -358,6 +362,14 @@ const chatEngine = {
       const notBefore = Number(data.notBefore || 0);
       const issuedAt = customAuth.getSessionIssuedAt();
       if (notBefore > 0 && issuedAt > 0 && issuedAt < notBefore) {
+        showToast('Session revoked from another device.');
+        customAuth.signOut();
+      }
+    });
+    this.unsubSelfRtdb = rtdbOnValue(rtdbRef(rtdb, `notBefore/${me.uid}`), (snap) => {
+      const nb = Number(snap.val() || 0);
+      const issuedAt = customAuth.getSessionIssuedAt();
+      if (nb > 0 && issuedAt > 0 && issuedAt < nb) {
         showToast('Session revoked from another device.');
         customAuth.signOut();
       }
@@ -412,6 +424,7 @@ const chatEngine = {
     if (this.unsubUserPrefs) { this.unsubUserPrefs(); this.unsubUserPrefs = null; }
     if (this.unsubSelfProfile) { this.unsubSelfProfile(); this.unsubSelfProfile = null; }
     if (this.unsubUserGroups) { this.unsubUserGroups(); this.unsubUserGroups = null; }
+    if (this.unsubSelfRtdb) { this.unsubSelfRtdb(); this.unsubSelfRtdb = null; }
     if (this.groupUnsubs) {
       Object.values(this.groupUnsubs).forEach((fn) => fn());
       this.groupUnsubs = {};
@@ -1786,6 +1799,66 @@ const chatEngine = {
     await this.showSystemNotification(title, opts);
   },
 
+  urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+    return outputArray;
+  },
+
+  async registerWebPush() {
+    const me = this.currentUser;
+    if (!me || !pushConfig?.workerUrl || !pushConfig?.vapidPublicKey) return;
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    if (Notification.permission !== 'granted') return;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: this.urlBase64ToUint8Array(pushConfig.vapidPublicKey)
+        });
+      }
+      const subJson = sub.toJSON();
+      if (!subJson?.endpoint) return;
+      const subKey = btoa(subJson.endpoint).replace(/[^a-zA-Z0-9]/g, '').slice(-24);
+      await rtdbSet(rtdbRef(rtdb, `rtPushSubs/${me.uid}/${subKey}`), {
+        endpoint: subJson.endpoint,
+        keys: subJson.keys || {},
+        updatedAt: rtdbServerTimestamp()
+      });
+    } catch {}
+  },
+
+  async notifyPeerClosedPush(chatId, bodyText) {
+    const me = this.currentUser;
+    const peer = this.currentPeer;
+    if (!me || !peer || peer.isSelf || !pushConfig?.workerUrl) return;
+    const targetUids = peer.isGroup
+      ? Object.keys(peer.members || {}).filter((u) => peer.members[u] && u !== me.uid)
+      : [peer.uid];
+    const senderTitle = peer.isGroup ? `${peer.displayName || 'Group'}: ${me.displayName || 'User'}` : (me.displayName || 'Voxo');
+    for (const uid of targetUids) {
+      rtdbGet(rtdbRef(rtdb, `rtPushSubs/${uid}`)).then((snap) => {
+        const subs = snap.val() || {};
+        Object.values(subs).forEach((subscription) => {
+          if (!subscription?.endpoint) return;
+          fetch(pushConfig.workerUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              subscription,
+              payload: { title: senderTitle, body: String(bodyText || 'New message').slice(0, 140), chatId }
+            })
+          }).catch(() => {});
+        });
+      }).catch(() => {});
+    }
+  },
+
   async showSystemNotification(title, opts) {
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     if ('serviceWorker' in navigator) {
@@ -2005,6 +2078,7 @@ const chatEngine = {
       ]);
       if (box) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
       this.sendTyping(false);
+      this.notifyPeerClosedPush(chatId, text);
     } catch (err) {
       showToast(`Send failed: ${err.message}`);
     }
@@ -3453,6 +3527,7 @@ const chatEngine = {
         return;
       }
       if (Notification.permission === 'granted') {
+        this.registerWebPush();
         this.playNotifSound();
         await this.showSystemNotification('Voxo', {
           body: 'Notifications are active!',
@@ -3466,6 +3541,7 @@ const chatEngine = {
       const perm = await Notification.requestPermission();
       this.updateNotifButton();
       if (perm === 'granted') {
+        this.registerWebPush();
         this.playNotifSound();
         await this.showSystemNotification('Voxo', {
           body: 'Notifications enabled!',

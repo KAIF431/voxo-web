@@ -15,3 +15,9 @@ export const cloudinaryConfig = {
   cloudName: "lvkle7cc",
   uploadPreset: "voxo_unsigned"
 };
+
+// Closed-App Web Push Relay (Cloudflare Worker + VAPID)
+export const pushConfig = {
+  workerUrl: "https://voxo-push-worker.kaifofficial4.workers.dev",
+  vapidPublicKey: "BMOPizBpbRpLRrW-0SS4AosacO5gJLlWL_pJ5L1qFr26f3IOjXHATK_BYzzMVvIZUiBTLZpvktxoLWZOMXzrl84"
+};

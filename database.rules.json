@@ -1,60 +1,76 @@
 {
   "rules": {
+    "config": {
+      ".read": false,
+      ".write": false
+    },
+    "members": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.val() === root.child('config').child('inviteCodeHash').val()"
+      }
+    },
+    "notBefore": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && newData.val() === now && (!data.exists() || auth.token.auth_time * 1000 >= data.val())"
+      }
+    },
     "presence": {
       "$uid": {
-        ".read": "auth != null",
-        ".write": "auth != null && auth.uid === $uid"
+        ".read": "auth != null && root.child('members').child(auth.uid).exists() && (!root.child('notBefore').child(auth.uid).exists() || auth.token.auth_time * 1000 >= root.child('notBefore').child(auth.uid).val())",
+        ".write": "auth != null && auth.uid === $uid && root.child('members').child(auth.uid).exists() && (!root.child('notBefore').child(auth.uid).exists() || auth.token.auth_time * 1000 >= root.child('notBefore').child(auth.uid).val())"
       }
     },
     "chatSignals": {
       "$chatId": {
         "$uid": {
-          ".read": "auth != null && $chatId.contains(auth.uid)",
-          ".write": "auth != null && auth.uid === $uid && $chatId.contains(auth.uid)"
+          ".read": "auth != null && root.child('members').child(auth.uid).exists() && (!root.child('notBefore').child(auth.uid).exists() || auth.token.auth_time * 1000 >= root.child('notBefore').child(auth.uid).val()) && $chatId.contains(auth.uid)",
+          ".write": "auth != null && root.child('members').child(auth.uid).exists() && (!root.child('notBefore').child(auth.uid).exists() || auth.token.auth_time * 1000 >= root.child('notBefore').child(auth.uid).val()) && auth.uid === $uid && $chatId.contains(auth.uid)"
         }
       }
     },
     "rtMessages": {
       "$chatId": {
-        ".read": "auth != null && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true))",
+        ".read": "auth != null && root.child('members').child(auth.uid).exists() && (!root.child('notBefore').child(auth.uid).exists() || auth.token.auth_time * 1000 >= root.child('notBefore').child(auth.uid).val()) && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true))",
         "$messageId": {
-          ".write": "auth != null && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true)) && newData.exists() && newData.child('senderId').val() === auth.uid && (!data.exists() || data.child('senderId').val() === auth.uid)",
+          ".write": "auth != null && root.child('members').child(auth.uid).exists() && (!root.child('notBefore').child(auth.uid).exists() || auth.token.auth_time * 1000 >= root.child('notBefore').child(auth.uid).val()) && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true)) && newData.exists() && newData.child('senderId').val() === auth.uid && (!data.exists() || data.child('senderId').val() === auth.uid)",
           "readBy": {
             "$who": {
-              ".write": "auth != null && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true)) && auth.uid === $who && data.parent().parent().exists()"
+              ".write": "auth != null && root.child('members').child(auth.uid).exists() && (!root.child('notBefore').child(auth.uid).exists() || auth.token.auth_time * 1000 >= root.child('notBefore').child(auth.uid).val()) && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true)) && auth.uid === $who && data.parent().parent().exists()"
             }
           },
           "deliveredTo": {
             "$who": {
-              ".write": "auth != null && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true)) && auth.uid === $who && data.parent().parent().exists()"
+              ".write": "auth != null && root.child('members').child(auth.uid).exists() && (!root.child('notBefore').child(auth.uid).exists() || auth.token.auth_time * 1000 >= root.child('notBefore').child(auth.uid).val()) && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true)) && auth.uid === $who && data.parent().parent().exists()"
             }
           },
           "viewedBy": {
             "$who": {
-              ".write": "auth != null && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true)) && auth.uid === $who && data.parent().parent().exists()"
+              ".write": "auth != null && root.child('members').child(auth.uid).exists() && (!root.child('notBefore').child(auth.uid).exists() || auth.token.auth_time * 1000 >= root.child('notBefore').child(auth.uid).val()) && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true)) && auth.uid === $who && data.parent().parent().exists()"
             }
           },
           "reactions": {
-            ".write": "auth != null && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true)) && data.parent().exists()"
+            ".write": "auth != null && root.child('members').child(auth.uid).exists() && (!root.child('notBefore').child(auth.uid).exists() || auth.token.auth_time * 1000 >= root.child('notBefore').child(auth.uid).val()) && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true)) && data.parent().exists()"
           },
           "pinned": {
-            ".write": "auth != null && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true)) && data.parent().exists()"
+            ".write": "auth != null && root.child('members').child(auth.uid).exists() && (!root.child('notBefore').child(auth.uid).exists() || auth.token.auth_time * 1000 >= root.child('notBefore').child(auth.uid).val()) && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true)) && data.parent().exists()"
           }
         }
       }
     },
     "rtChatMeta": {
       "$chatId": {
-        ".read": "auth != null && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true))",
-        ".write": "auth != null && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true)) && newData.child('lastMessageSender').val() === auth.uid",
+        ".read": "auth != null && root.child('members').child(auth.uid).exists() && (!root.child('notBefore').child(auth.uid).exists() || auth.token.auth_time * 1000 >= root.child('notBefore').child(auth.uid).val()) && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true))",
+        ".write": "auth != null && root.child('members').child(auth.uid).exists() && (!root.child('notBefore').child(auth.uid).exists() || auth.token.auth_time * 1000 >= root.child('notBefore').child(auth.uid).val()) && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true)) && newData.child('lastMessageSender').val() === auth.uid",
         "lastMessageReadBy": {
           "$who": {
-            ".write": "auth != null && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true)) && auth.uid === $who"
+            ".write": "auth != null && root.child('members').child(auth.uid).exists() && (!root.child('notBefore').child(auth.uid).exists() || auth.token.auth_time * 1000 >= root.child('notBefore').child(auth.uid).val()) && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true)) && auth.uid === $who"
           }
         },
         "lastMessageDeliveredTo": {
           "$who": {
-            ".write": "auth != null && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true)) && auth.uid === $who"
+            ".write": "auth != null && root.child('members').child(auth.uid).exists() && (!root.child('notBefore').child(auth.uid).exists() || auth.token.auth_time * 1000 >= root.child('notBefore').child(auth.uid).val()) && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true)) && auth.uid === $who"
           }
         }
       }
@@ -62,65 +78,73 @@
     "rtClearedAt": {
       "$uid": {
         "$chatId": {
-          ".read": "auth != null && auth.uid === $uid",
-          ".write": "auth != null && auth.uid === $uid && $chatId.contains(auth.uid)"
+          ".read": "auth != null && auth.uid === $uid && root.child('members').child(auth.uid).exists()",
+          ".write": "auth != null && auth.uid === $uid && root.child('members').child(auth.uid).exists() && $chatId.contains(auth.uid)"
         }
       }
     },
     "rtRequests": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
+        ".read": "auth != null && auth.uid === $uid && root.child('members').child(auth.uid).exists()",
         "$chatId": {
-          ".read": "auth != null && $chatId.contains(auth.uid)",
-          ".write": "auth != null && $chatId.contains(auth.uid) && ((!newData.exists() && (auth.uid === $uid || data.child('fromUid').val() === auth.uid)) || (newData.exists() && auth.uid !== $uid && newData.child('fromUid').val() === auth.uid && newData.child('toUid').val() === $uid && newData.child('fromLoginName').val() + '@voxo.io' === auth.token.email && ($chatId === auth.uid + '_' + $uid || $chatId === $uid + '_' + auth.uid)))"
+          ".read": "auth != null && root.child('members').child(auth.uid).exists() && $chatId.contains(auth.uid)",
+          ".write": "auth != null && root.child('members').child(auth.uid).exists() && (!root.child('notBefore').child(auth.uid).exists() || auth.token.auth_time * 1000 >= root.child('notBefore').child(auth.uid).val()) && $chatId.contains(auth.uid) && ((!newData.exists() && (auth.uid === $uid || data.child('fromUid').val() === auth.uid)) || (newData.exists() && auth.uid !== $uid && newData.child('fromUid').val() === auth.uid && newData.child('toUid').val() === $uid && newData.child('fromLoginName').val() + '@voxo.io' === auth.token.email && ($chatId === auth.uid + '_' + $uid || $chatId === $uid + '_' + auth.uid)))"
         }
       }
     },
     "rtSentRequests": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
+        ".read": "auth != null && auth.uid === $uid && root.child('members').child(auth.uid).exists()",
         "$chatId": {
-          ".write": "auth != null && $chatId.contains(auth.uid) && (auth.uid === $uid || !newData.exists())"
+          ".write": "auth != null && root.child('members').child(auth.uid).exists() && $chatId.contains(auth.uid) && (auth.uid === $uid || !newData.exists())"
         }
       }
     },
     "rtChats": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
+        ".read": "auth != null && auth.uid === $uid && root.child('members').child(auth.uid).exists()",
         "$peerUid": {
-          ".write": "auth != null && (auth.uid === $uid || (auth.uid === $peerUid && root.child('rtRequests').child(auth.uid).child(newData.child('chatId').val()).child('fromUid').val() === $uid))"
+          ".write": "auth != null && root.child('members').child(auth.uid).exists() && (!root.child('notBefore').child(auth.uid).exists() || auth.token.auth_time * 1000 >= root.child('notBefore').child(auth.uid).val()) && (auth.uid === $uid || (auth.uid === $peerUid && root.child('rtRequests').child(auth.uid).child(newData.child('chatId').val()).child('fromUid').val() === $uid))"
         }
       }
     },
     "rtAliases": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid"
+        ".read": "auth != null && auth.uid === $uid && root.child('members').child(auth.uid).exists()",
+        ".write": "auth != null && auth.uid === $uid && root.child('members').child(auth.uid).exists()"
       }
     },
     "rtProfiles": {
       "$uid": {
-        ".read": "auth != null",
-        ".write": "auth != null && auth.uid === $uid"
+        ".read": "auth != null && root.child('members').child(auth.uid).exists()",
+        ".write": "auth != null && auth.uid === $uid && root.child('members').child(auth.uid).exists()"
       }
     },
     "rtUserPrefs": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid"
+        ".read": "auth != null && auth.uid === $uid && root.child('members').child(auth.uid).exists()",
+        ".write": "auth != null && auth.uid === $uid && root.child('members').child(auth.uid).exists()"
       }
     },
     "rtGroups": {
       "$groupId": {
-        ".read": "auth != null && (data.child('members').child(auth.uid).val() === true || data.child('admins').child(auth.uid).val() === true)",
-        ".write": "auth != null && ((!data.exists() && newData.child('createdBy').val() === auth.uid && newData.child('admins').child(auth.uid).val() === true && newData.child('members').child(auth.uid).val() === true) || (data.exists() && data.child('admins').child(auth.uid).val() === true))"
+        ".read": "auth != null && root.child('members').child(auth.uid).exists() && (data.child('members').child(auth.uid).val() === true || data.child('admins').child(auth.uid).val() === true)",
+        ".write": "auth != null && root.child('members').child(auth.uid).exists() && ((!data.exists() && newData.child('createdBy').val() === auth.uid && newData.child('admins').child(auth.uid).val() === true && newData.child('members').child(auth.uid).val() === true) || (data.exists() && data.child('admins').child(auth.uid).val() === true))"
       }
     },
     "rtUserGroups": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
+        ".read": "auth != null && auth.uid === $uid && root.child('members').child(auth.uid).exists()",
         "$groupId": {
-          ".write": "auth != null && (auth.uid === $uid || root.child('rtGroups').child($groupId).child('admins').child(auth.uid).val() === true)"
+          ".write": "auth != null && root.child('members').child(auth.uid).exists() && (auth.uid === $uid || root.child('rtGroups').child($groupId).child('admins').child(auth.uid).val() === true)"
+        }
+      }
+    },
+    "rtPushSubs": {
+      "$uid": {
+        ".read": "auth != null && root.child('members').child(auth.uid).exists() && (auth.uid === $uid || root.child('rtChats').child($uid).child(auth.uid).exists())",
+        "$subId": {
+          ".write": "auth != null && auth.uid === $uid && root.child('members').child(auth.uid).exists()"
         }
       }
     }

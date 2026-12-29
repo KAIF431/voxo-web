@@ -1,5 +1,5 @@
-// Voxo Service Worker — Offline Shell + Media Cache
-const CACHE_NAME = 'voxo-v70';
+// Voxo Service Worker — Offline Shell + Media Cache + Closed-App Web Push
+const CACHE_NAME = 'voxo-v71';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -7,12 +7,12 @@ const SHELL_ASSETS = [
   './favicon.png',
   './icon-192.png',
   './icon-512.png',
-  './css/styles.css?v=70',
-  './js/firebase-config.js?v=70',
-  './js/firebase.js?v=70',
-  './js/auth.js?v=70',
-  './js/chat.js?v=70',
-  './js/app.js?v=70'
+  './css/styles.css?v=71',
+  './js/firebase-config.js?v=71',
+  './js/firebase.js?v=71',
+  './js/auth.js?v=71',
+  './js/chat.js?v=71',
+  './js/app.js?v=71'
 ];
 
 self.addEventListener('install', (event) => {
@@ -68,6 +68,26 @@ self.addEventListener('fetch', (event) => {
       })
     );
   }
+});
+
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { title: 'Voxo', body: event.data ? event.data.text() : 'New message' };
+  }
+  const title = data.title || 'Voxo';
+  const opts = {
+    body: data.body || 'New message',
+    icon: './icon-192.png',
+    badge: './favicon.png',
+    tag: data.chatId || 'voxo-msg',
+    renotify: true,
+    vibrate: [180, 80, 180],
+    data: { chatId: data.chatId || '' }
+  };
+  event.waitUntil(self.registration.showNotification(title, opts));
 });
 
 self.addEventListener('notificationclick', (event) => {

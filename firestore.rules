@@ -1,6 +1,13 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function notRevoked() {
+      let userDoc = /databases/$(database)/documents/users/$(request.auth.uid);
+      return !exists(userDoc)
+        || !('notBefore' in get(userDoc).data)
+        || request.auth.token.auth_time * 1000 >= get(userDoc).data.notBefore;
+    }
+
     // Usernames lookup (exact doc get only; never allow listing all usernames)
     match /usernames/{username} {
       allow get: if true;
@@ -13,26 +20,30 @@ service cloud.firestore {
 
     // Users profiles (exact doc get for chat partners only; never allow listing all users)
     match /users/{uid} {
-      allow get: if request.auth != null;
+      allow get: if request.auth != null && notRevoked();
       allow list: if false;
-      allow write: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid;
+      allow update: if request.auth != null
+        && request.auth.uid == uid
+        && notRevoked()
+        && (!('notBefore' in resource.data) || !('notBefore' in request.resource.data) || request.resource.data.notBefore >= resource.data.notBefore);
     }
 
     // Chat Requests (sender creates, only sender/receiver can read/update/delete)
     match /chatRequests/{reqId} {
-      allow read: if request.auth != null
+      allow read: if request.auth != null && notRevoked()
         && (resource == null || request.auth.uid in resource.data.participants);
       allow create: if false;
       allow update: if false;
-      allow delete: if request.auth != null
+      allow delete: if request.auth != null && notRevoked()
         && request.auth.uid in resource.data.participants;
     }
 
     // 1-to-1 Chats (strictly 2 participants only)
     match /chats/{chatId} {
-      allow read: if request.auth != null
+      allow read: if request.auth != null && notRevoked()
         && (resource == null || request.auth.uid in resource.data.participants);
-      allow update: if request.auth != null
+      allow update: if request.auth != null && notRevoked()
         && request.auth.uid in resource.data.participants
         && request.resource.data.participants.hasAll(resource.data.participants)
         && resource.data.participants.hasAll(request.resource.data.participants);

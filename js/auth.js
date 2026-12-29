@@ -20,7 +20,7 @@ import {
   setDoc,
   updateDoc,
   serverTimestamp
-} from './firebase.js?v=70';
+} from './firebase.js?v=71';
 
 const USERNAME_RE = /^[a-zA-Z0-9_]{3,20}$/;
 const STRONG_PASS_RE = /^(?=.*[A-Za-z])(?=.*\d).{8,50}$/;
@@ -169,6 +169,12 @@ export const customAuth = {
     try {
       const cred = await createUserWithEmailAndPassword(auth, email, password);
       const user = cred.user;
+      try {
+        await rtdbSet(rtdbRef(rtdb, `members/${user.uid}`), codeHash);
+      } catch {
+        await user.delete().catch(() => {});
+        throw new Error('Invalid Invite Code.');
+      }
       localStorage.setItem(SESSION_META_KEY, JSON.stringify({
         uid: user.uid,
         issuedAt: now,
@@ -248,9 +254,12 @@ export const customAuth = {
     const user = auth.currentUser;
     if (!user) return;
     await Promise.race([
-      updateDoc(doc(db, 'users', user.uid), {
-        notBefore: Date.now() + 500
-      }),
+      Promise.all([
+        updateDoc(doc(db, 'users', user.uid), {
+          notBefore: Date.now() + 500
+        }),
+        rtdbSet(rtdbRef(rtdb, `notBefore/${user.uid}`), rtdbServerTimestamp())
+      ]),
       new Promise((_, rej) => setTimeout(() => rej(new Error('Network timeout while revoking other devices.')), 4000))
     ]).catch((err) => {
       throw err;
