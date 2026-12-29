@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=71';
-import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=71';
-import { customAuth, getChatId } from './auth.js?v=71';
+} from './firebase.js?v=72';
+import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=72';
+import { customAuth, getChatId } from './auth.js?v=72';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -299,6 +299,7 @@ const chatEngine = {
       if (!document.getElementById('chat-info-panel')?.classList.contains('hidden')) {
         this.renderChatInfoPanel();
       }
+      this.renderWelcomeOnlineChips();
     });
   },
 
@@ -425,6 +426,7 @@ const chatEngine = {
     if (this.unsubSelfProfile) { this.unsubSelfProfile(); this.unsubSelfProfile = null; }
     if (this.unsubUserGroups) { this.unsubUserGroups(); this.unsubUserGroups = null; }
     if (this.unsubSelfRtdb) { this.unsubSelfRtdb(); this.unsubSelfRtdb = null; }
+    if (this.unsubChatTheme) { this.unsubChatTheme(); this.unsubChatTheme = null; }
     if (this.groupUnsubs) {
       Object.values(this.groupUnsubs).forEach((fn) => fn());
       this.groupUnsubs = {};
@@ -1229,6 +1231,34 @@ const chatEngine = {
       chip.onclick = () => this.openChatWith(p);
       box.appendChild(chip);
     });
+
+    // Update Welcome Dashboard stats & unread list
+    const myUid = this.currentUser?.uid;
+    const allPeers = [...(this.peers || []), ...(this.groups || [])];
+    const unreadPeers = allPeers.filter((p) => {
+      const cid = p.chatId || getChatId(myUid, p.uid);
+      const isSent = Boolean(p.lastMessageSender && p.lastMessageSender === myUid);
+      return Boolean(this.userPrefs?.manualUnread?.[cid]) || (this.chatUnreadMap[cid] > 0) || (!isSent && p.lastMessage && !hasUid(p.lastMessageReadBy, myUid));
+    });
+    const setStat = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
+    setStat('stat-chats-count', allPeers.length);
+    setStat('stat-unread-count', unreadPeers.length);
+    setStat('stat-online-count', onlinePeers.length);
+    setStat('stat-starred-count', Object.keys(this.userPrefs?.starredMessages || {}).length);
+
+    const unreadBox = document.getElementById('welcome-unread-list');
+    if (unreadBox) {
+      unreadBox.innerHTML = '';
+      unreadBox.classList.toggle('hidden', unreadPeers.length === 0);
+      unreadPeers.slice(0, 3).forEach((p) => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'welcome-unread-chip';
+        row.innerHTML = `<span><strong>${escapeHtml(this.getPeerName(p))}</strong> · ${escapeHtml((p.lastMessage || 'New message').slice(0, 32))}</span><span class="unread-badge">1</span>`;
+        row.onclick = () => this.openChatWith(p);
+        unreadBox.appendChild(row);
+      });
+    }
   },
 
   updatePeerHeader(peer) {
@@ -1306,6 +1336,22 @@ const chatEngine = {
     if (this.unsubMessages) {
       this.unsubMessages();
       this.unsubMessages = null;
+    }
+    if (this.unsubChatTheme) {
+      this.unsubChatTheme();
+      this.unsubChatTheme = null;
+    }
+    this._sharedChatTheme = {};
+    this.applyChatTheme(chatId);
+    if (!peer.isSelf) {
+      this.unsubChatTheme = rtdbOnValue(rtdbRef(rtdb, `rtChatThemes/${chatId}`), (snap) => {
+        if (this.currentChatId !== chatId) return;
+        this._sharedChatTheme = snap.val() || {};
+        this.applyChatTheme(chatId);
+        if (!document.getElementById('chat-info-panel')?.classList.contains('hidden')) {
+          this.renderChatInfoPanel();
+        }
+      });
     }
     this.messages = [];
     this.knownMsgIds = new Set();
@@ -2698,7 +2744,8 @@ const chatEngine = {
   applyChatTheme(chatId) {
     const view = document.getElementById('chat-active-view');
     if (!view) return;
-    const theme = (chatId && this.userPrefs?.chatThemes?.[chatId]) || {};
+    const shared = (chatId && this.currentChatId === chatId && this._sharedChatTheme) || {};
+    const theme = (shared.wallpaper || shared.color) ? shared : ((chatId && this.userPrefs?.chatThemes?.[chatId]) || {});
     view.setAttribute('data-wallpaper', theme.wallpaper || 'default');
     view.setAttribute('data-chat-color', theme.color || 'default');
   },
@@ -2761,7 +2808,8 @@ const chatEngine = {
     }
     const muteChk = document.getElementById('chat-mute-chk');
     if (muteChk) muteChk.checked = Boolean(this.userPrefs?.mutedChats?.[chatId]);
-    const theme = this.userPrefs?.chatThemes?.[chatId] || {};
+    const shared = this._sharedChatTheme || {};
+    const theme = (shared.wallpaper || shared.color) ? shared : (this.userPrefs?.chatThemes?.[chatId] || {});
     const wpSel = document.getElementById('chat-wallpaper-select');
     if (wpSel) wpSel.value = theme.wallpaper || 'default';
     document.querySelectorAll('#chat-color-swatches .color-swatch').forEach((btn) => {
@@ -3673,11 +3721,18 @@ const chatEngine = {
         .then(() => showToast(e.target.checked ? 'Chat muted' : 'Chat unmuted'))
         .catch(() => {});
     });
+    document.getElementById('welcome-saved-btn')?.addEventListener('click', () => this.openSavedMessages());
     document.getElementById('chat-wallpaper-select')?.addEventListener('change', (e) => {
       const me = this.currentUser;
       const cid = this.currentChatId;
       if (!me || !cid) return;
-      rtdbUpdate(rtdbRef(rtdb, `rtUserPrefs/${me.uid}/chatThemes/${cid}`), { wallpaper: e.target.value || 'default' })
+      const wallpaper = e.target.value || 'default';
+      if (this.currentPeer?.isSelf) {
+        rtdbUpdate(rtdbRef(rtdb, `rtUserPrefs/${me.uid}/chatThemes/${cid}`), { wallpaper }).catch(() => {});
+        return;
+      }
+      rtdbUpdate(rtdbRef(rtdb, `rtChatThemes/${cid}`), { wallpaper, updatedBy: me.uid, updatedAt: rtdbServerTimestamp() })
+        .then(() => showToast('Shared wallpaper updated for both!'))
         .catch(() => {});
     });
     document.querySelectorAll('#chat-color-swatches .color-swatch').forEach((sw) => {
@@ -3685,7 +3740,13 @@ const chatEngine = {
         const me = this.currentUser;
         const cid = this.currentChatId;
         if (!me || !cid) return;
-        rtdbUpdate(rtdbRef(rtdb, `rtUserPrefs/${me.uid}/chatThemes/${cid}`), { color: sw.dataset.color || 'default' })
+        const color = sw.dataset.color || 'default';
+        if (this.currentPeer?.isSelf) {
+          rtdbUpdate(rtdbRef(rtdb, `rtUserPrefs/${me.uid}/chatThemes/${cid}`), { color }).catch(() => {});
+          return;
+        }
+        rtdbUpdate(rtdbRef(rtdb, `rtChatThemes/${cid}`), { color, updatedBy: me.uid, updatedAt: rtdbServerTimestamp() })
+          .then(() => showToast('Shared theme color updated for both!'))
           .catch(() => {});
       });
     });

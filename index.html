@@ -151,12 +151,22 @@
         <div class="chat-main-pane">
       <!-- Welcome / Closed Chat State -->
       <div class="chat-welcome" id="chat-welcome">
-        <div class="welcome-card">
-          <img src="./icon-192.png" alt="Voxo" width="56" height="56" class="welcome-logo">
+        <div class="welcome-card welcome-dashboard">
+          <img src="./icon-192.png" alt="Voxo" width="52" height="52" class="welcome-logo">
           <h2>Voxo</h2>
-          <p>Select a conversation or start a private 1-to-1 thread by exact username.</p>
+          <p>Private, real-time space — select a chat or jump right in.</p>
+          <div class="welcome-stats-grid" id="welcome-stats-grid">
+            <div class="welcome-stat-card"><strong id="stat-chats-count">0</strong><span>Chats</span></div>
+            <div class="welcome-stat-card"><strong id="stat-unread-count">0</strong><span>Unread</span></div>
+            <div class="welcome-stat-card"><strong id="stat-online-count">0</strong><span>Online</span></div>
+            <div class="welcome-stat-card"><strong id="stat-starred-count">0</strong><span>Starred</span></div>
+          </div>
           <div class="welcome-online-chips hidden" id="welcome-online-chips"></div>
-          <button type="button" class="btn btn-primary btn-sm" id="welcome-new-chat-btn">+ New Conversation</button>
+          <div class="welcome-unread-list hidden" id="welcome-unread-list"></div>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:4px;">
+            <button type="button" class="btn btn-primary btn-sm" id="welcome-new-chat-btn">+ New Conversation</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="welcome-saved-btn">Saved Notes</button>
+          </div>
           <div class="welcome-shortcuts">
             <span><kbd>Alt+P</kbd> Privacy Shield</span>
             <span><kbd>Ctrl+V</kbd> Paste Photo</span>
@@ -329,21 +339,25 @@
               </label>
             </div>
             <div class="chat-info-section">
-              <label style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:6px;">Chat Wallpaper</label>
+              <label style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:6px;">Shared Chat Wallpaper (Both Sides)</label>
               <select id="chat-wallpaper-select" style="width:100%;padding:6px 8px;border-radius:8px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);font-size:0.82rem;">
                 <option value="default">Default Subtle Dots</option>
+                <option value="velvet-wine">Velvet Wine (Mature Love)</option>
+                <option value="champagne-rose">Champagne Rose (Warm Silk)</option>
+                <option value="dusk-silk">Dusk Plum (Midnight Love)</option>
                 <option value="aurora">Aurora Glow</option>
                 <option value="grid">Minimal Grid</option>
                 <option value="midnight">Deep Solid</option>
               </select>
             </div>
             <div class="chat-info-section">
-              <span style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:6px;">Bubble Color</span>
+              <span style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:6px;">Shared Bubble Color (Both Sides)</span>
               <div class="chat-color-swatches" id="chat-color-swatches">
                 <button type="button" class="color-swatch active" data-color="default" style="background:#0d9488;" title="Teal"></button>
+                <button type="button" class="color-swatch" data-color="burgundy" style="background:#881337;" title="Velvet Burgundy"></button>
+                <button type="button" class="color-swatch" data-color="champagne" style="background:#9f1239;" title="Warm Rose"></button>
                 <button type="button" class="color-swatch" data-color="blue" style="background:#2563eb;" title="Ocean Blue"></button>
                 <button type="button" class="color-swatch" data-color="purple" style="background:#7c3aed;" title="Royal Purple"></button>
-                <button type="button" class="color-swatch" data-color="rose" style="background:#e11d48;" title="Rose"></button>
                 <button type="button" class="color-swatch" data-color="amber" style="background:#d97706;" title="Amber"></button>
               </div>
             </div>
@@ -755,6 +769,6 @@
     <div class="toast hidden" id="toast" popover="manual" role="status" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=71"></script>
+  <script type="module" src="./js/app.js?v=72"></script>
 </body>
 </html>

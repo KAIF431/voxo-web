@@ -147,6 +147,12 @@
           ".write": "auth != null && auth.uid === $uid && root.child('members').child(auth.uid).exists()"
         }
       }
+    },
+    "rtChatThemes": {
+      "$chatId": {
+        ".read": "auth != null && root.child('members').child(auth.uid).exists() && (!root.child('notBefore').child(auth.uid).exists() || auth.token.auth_time * 1000 >= root.child('notBefore').child(auth.uid).val()) && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true))",
+        ".write": "auth != null && root.child('members').child(auth.uid).exists() && (!root.child('notBefore').child(auth.uid).exists() || auth.token.auth_time * 1000 >= root.child('notBefore').child(auth.uid).val()) && ($chatId.contains(auth.uid) || ($chatId.beginsWith('grp_') && root.child('rtGroups').child($chatId).child('members').child(auth.uid).val() === true))"
+      }
     }
   }
 }
