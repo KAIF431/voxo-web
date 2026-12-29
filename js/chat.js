@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=81';
-import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=81';
-import { customAuth, getChatId } from './auth.js?v=81';
+} from './firebase.js?v=82';
+import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=82';
+import { customAuth, getChatId } from './auth.js?v=82';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -1987,7 +1987,7 @@ const chatEngine = {
     const link = document.querySelector('link[rel="icon"]');
     if (!link) return;
     if (!count || count <= 0) {
-      link.href = './favicon.png';
+      link.href = './favicon.png?v=82';
       return;
     }
 
