@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=84';
-import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=84';
-import { customAuth, getChatId } from './auth.js?v=84';
+} from './firebase.js?v=85';
+import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=85';
+import { customAuth, getChatId } from './auth.js?v=85';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -3780,6 +3780,16 @@ const chatEngine = {
     document.getElementById('search-scope-global')?.addEventListener('change', () => {
       this.renderSearchResults(document.getElementById('search-input')?.value || '');
     });
+    document.getElementById('chat-more-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const menu = document.getElementById('chat-more-menu');
+      const open = menu ? menu.classList.toggle('hidden') === false : false;
+      e.currentTarget?.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    document.getElementById('chat-more-menu')?.addEventListener('click', () => {
+      document.getElementById('chat-more-menu')?.classList.add('hidden');
+      document.getElementById('chat-more-btn')?.setAttribute('aria-expanded', 'false');
+    });
     document.getElementById('chat-info-btn')?.addEventListener('click', () => this.toggleChatInfoPanel());
     document.getElementById('chat-info-close-btn')?.addEventListener('click', () => this.toggleChatInfoPanel(false));
     document.getElementById('chat-mute-chk')?.addEventListener('change', (e) => {
@@ -3893,6 +3903,10 @@ const chatEngine = {
       }
       if (!e.target.closest('#emoji-picker') && !e.target.closest('#emoji-btn')) {
         emojiPicker?.classList.add('hidden');
+      }
+      if (!e.target.closest('#chat-more-menu') && !e.target.closest('#chat-more-btn')) {
+        document.getElementById('chat-more-menu')?.classList.add('hidden');
+        document.getElementById('chat-more-btn')?.setAttribute('aria-expanded', 'false');
       }
     });
 
