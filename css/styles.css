@@ -1799,38 +1799,36 @@ dialog.modal.modal-full {
 
 /* Per-Chat Wallpapers */
 .chat-active-view[data-wallpaper="velvet-wine"] .messages-container {
-  background-color: #1c0913;
+  background-color: #16070d;
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%23f4a6b8' stroke-opacity='0.14' stroke-width='1.15' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M24 31c-4.5-4.2-11-3.4-13.2 1.2-1.8 3.8.2 8.7 13.2 16.8 13-8.1 15-13 13.2-16.8C35 27.6 28.5 26.8 24 31z'/%3E%3Cpath d='M72 75c-3.4-3.2-8.2-2.6-9.8.9-1.3 2.8.1 6.4 9.8 12.4 9.7-6 11.1-9.6 9.8-12.4-1.6-3.5-6.4-4.1-9.8-.9z'/%3E%3Ccircle cx='72' cy='24' r='2.2'/%3E%3Cpath d='M64 24c4.5-4 11.5-4 16 0'/%3E%3Ccircle cx='24' cy='76' r='1.5'/%3E%3C/g%3E%3C/svg%3E"),
-    radial-gradient(circle at 18% 22%, rgba(159, 18, 57, 0.36), transparent 55%),
-    radial-gradient(circle at 82% 78%, rgba(136, 19, 55, 0.34), transparent 58%);
-  background-size: 96px 96px, auto, auto;
-  background-repeat: repeat, no-repeat, no-repeat;
+    radial-gradient(ellipse 80% 60% at 15% 15%, rgba(159, 18, 57, 0.42), transparent 60%),
+    radial-gradient(ellipse 75% 65% at 88% 82%, rgba(109, 14, 49, 0.46), transparent 62%),
+    radial-gradient(circle at 50% 48%, rgba(244, 114, 182, 0.08), transparent 55%),
+    repeating-linear-gradient(135deg, rgba(255, 228, 235, 0.025) 0px, rgba(255, 228, 235, 0.025) 1px, transparent 1px, transparent 18px);
+  background-size: auto;
 }
 .chat-active-view[data-wallpaper="champagne-rose"] .messages-container {
-  background-color: rgba(255, 241, 244, 0.85);
+  background-color: #fdf2f4;
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='104' height='104' viewBox='0 0 104 104'%3E%3Cg fill='none' stroke='%239f1239' stroke-opacity='0.12' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M28 32c-4.5-4.2-11-3.4-13.2 1.2-1.8 3.8.2 8.7 13.2 16.8 13-8.1 15-13 13.2-16.8C39 28.6 32.5 27.8 28 32z'/%3E%3Cpath d='M78 78c-3.6-3.3-8.8-2.7-10.5 1-1.4 3 .2 6.8 10.5 13.2 10.3-6.4 11.9-10.2 10.5-13.2-1.7-3.7-6.9-4.3-10.5-1z'/%3E%3Cpath d='M72 26c4-3.5 10-3.5 14 0M22 82c4-3.5 10-3.5 14 0'/%3E%3C/g%3E%3C/svg%3E"),
-    radial-gradient(circle at 15% 20%, rgba(225, 29, 72, 0.14), transparent 52%),
-    radial-gradient(circle at 85% 80%, rgba(217, 119, 6, 0.12), transparent 54%);
-  background-size: 104px 104px, auto, auto;
-  background-repeat: repeat, no-repeat, no-repeat;
+    radial-gradient(ellipse 85% 60% at 12% 18%, rgba(225, 29, 72, 0.14), transparent 62%),
+    radial-gradient(ellipse 80% 65% at 85% 84%, rgba(217, 119, 6, 0.13), transparent 60%),
+    repeating-linear-gradient(135deg, rgba(159, 18, 57, 0.03) 0px, rgba(159, 18, 57, 0.03) 1px, transparent 1px, transparent 20px);
+  background-size: auto;
 }
 [data-theme="dark"] .chat-active-view[data-wallpaper="champagne-rose"] .messages-container {
-  background-color: #1f1018;
+  background-color: #1c0e15;
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='104' height='104' viewBox='0 0 104 104'%3E%3Cg fill='none' stroke='%23fda4af' stroke-opacity='0.14' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M28 32c-4.5-4.2-11-3.4-13.2 1.2-1.8 3.8.2 8.7 13.2 16.8 13-8.1 15-13 13.2-16.8C39 28.6 32.5 27.8 28 32z'/%3E%3Cpath d='M78 78c-3.6-3.3-8.8-2.7-10.5 1-1.4 3 .2 6.8 10.5 13.2 10.3-6.4 11.9-10.2 10.5-13.2-1.7-3.7-6.9-4.3-10.5-1z'/%3E%3Cpath d='M72 26c4-3.5 10-3.5 14 0M22 82c4-3.5 10-3.5 14 0'/%3E%3C/g%3E%3C/svg%3E"),
-    radial-gradient(circle at 15% 20%, rgba(225, 29, 72, 0.22), transparent 52%),
-    radial-gradient(circle at 85% 80%, rgba(245, 158, 11, 0.14), transparent 54%);
+    radial-gradient(ellipse 85% 60% at 12% 18%, rgba(225, 29, 72, 0.24), transparent 62%),
+    radial-gradient(ellipse 80% 65% at 85% 84%, rgba(217, 119, 6, 0.16), transparent 60%),
+    repeating-linear-gradient(135deg, rgba(253, 164, 175, 0.03) 0px, rgba(253, 164, 175, 0.03) 1px, transparent 1px, transparent 20px);
 }
 .chat-active-view[data-wallpaper="dusk-silk"] .messages-container {
-  background-color: #130b1c;
+  background-color: #110919;
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='112' viewBox='0 0 112 112'%3E%3Cg fill='none' stroke='%23e9d5ff' stroke-opacity='0.12' stroke-width='1.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M32 36c-4.2-3.9-10.2-3.2-12.2 1.1-1.6 3.5.2 8 12.2 15.5 12-7.5 13.8-12 12.2-15.5-2-4.3-8-5-12.2-1.1z'/%3E%3Ccircle cx='84' cy='30' r='5'/%3E%3Ccircle cx='91' cy='30' r='5'/%3E%3Cpath d='M28 86c5-4.5 12-4.5 17 0'/%3E%3Ccircle cx='84' cy='84' r='1.5'/%3E%3C/g%3E%3C/svg%3E"),
-    radial-gradient(circle at 25% 15%, rgba(168, 85, 247, 0.20), transparent 50%),
-    radial-gradient(circle at 75% 85%, rgba(190, 18, 60, 0.24), transparent 52%);
-  background-size: 112px 112px, auto, auto;
-  background-repeat: repeat, no-repeat, no-repeat;
+    radial-gradient(ellipse 75% 55% at 22% 14%, rgba(147, 51, 234, 0.24), transparent 58%),
+    radial-gradient(ellipse 80% 60% at 78% 86%, rgba(190, 18, 60, 0.28), transparent 60%),
+    repeating-linear-gradient(45deg, rgba(233, 213, 255, 0.02) 0px, rgba(233, 213, 255, 0.02) 1px, transparent 1px, transparent 22px);
+  background-size: auto;
 }
 .chat-active-view[data-wallpaper="aurora"] .messages-container {
   background-image: radial-gradient(circle at 20% 20%, rgba(45, 212, 191, 0.12), transparent 50%), radial-gradient(circle at 80% 80%, rgba(56, 189, 248, 0.12), transparent 50%);

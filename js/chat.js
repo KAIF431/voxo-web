@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=73';
-import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=73';
-import { customAuth, getChatId } from './auth.js?v=73';
+} from './firebase.js?v=74';
+import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=74';
+import { customAuth, getChatId } from './auth.js?v=74';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -1177,7 +1177,7 @@ const chatEngine = {
       const preview = peer.isTyping
         ? 'typing...'
         : (effectiveLastMsg ? effectiveLastMsg : (peer.isOnline ? 'Online' : 'Say hello!'));
-      const timeStr = (!isClearedPreview && peer.lastMessageTime) ? this.formatTime(peer.lastMessageTime) : '';
+      const timeStr = (!isClearedPreview && peer.lastMessageTime) ? this.formatSidebarTime(peer.lastMessageTime) : '';
       let tickHtml = '';
       if (!peer.isTyping && effectiveLastMsg && peer.lastMessageSender === myUid) {
         const lastMs = typeof peer.lastSeen === 'number'
@@ -1294,7 +1294,11 @@ const chatEngine = {
       if (isOnline) {
         statusEl.textContent = peer.isInThisChat ? 'Online • In this chat' : 'Online';
       } else if (lastMs > 0) {
-        statusEl.textContent = `Last seen ${this.formatTime(peer.lastSeen)}`;
+        const dayStr = this.formatDateLabel(peer.lastSeen);
+        const tStr = this.formatTime(peer.lastSeen);
+        statusEl.textContent = (dayStr && dayStr !== 'Today')
+          ? `Last seen ${dayStr}, ${tStr}`
+          : `Last seen ${tStr}`;
       } else {
         statusEl.textContent = 'Offline';
       }
@@ -3256,6 +3260,22 @@ const chatEngine = {
     if (!ts) return '...';
     const d = ts.toDate ? ts.toDate() : new Date(ts);
     return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  },
+
+  formatSidebarTime(ts) {
+    if (!ts) return '';
+    const d = ts.toDate ? ts.toDate() : new Date(ts);
+    if (Number.isNaN(d.getTime())) return '';
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const targetStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const diffDays = Math.round((todayStart - targetStart) / 86400000);
+    if (diffDays === 0) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    if (diffDays === 1) return 'Yesterday';
+    if (d.getFullYear() === now.getFullYear()) {
+      return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+    }
+    return d.toLocaleDateString([], { day: 'numeric', month: 'short', year: '2-digit' });
   },
 
   bindUIEvents() {
