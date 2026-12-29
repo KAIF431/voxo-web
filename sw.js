@@ -1,5 +1,5 @@
 // Voxo Service Worker — Offline Shell + Media Cache
-const CACHE_NAME = 'voxo-v69';
+const CACHE_NAME = 'voxo-v70';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -7,12 +7,12 @@ const SHELL_ASSETS = [
   './favicon.png',
   './icon-192.png',
   './icon-512.png',
-  './css/styles.css?v=69',
-  './js/firebase-config.js?v=69',
-  './js/firebase.js?v=69',
-  './js/auth.js?v=69',
-  './js/chat.js?v=69',
-  './js/app.js?v=69'
+  './css/styles.css?v=70',
+  './js/firebase-config.js?v=70',
+  './js/firebase.js?v=70',
+  './js/auth.js?v=70',
+  './js/chat.js?v=70',
+  './js/app.js?v=70'
 ];
 
 self.addEventListener('install', (event) => {

@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=69';
-import { cloudinaryConfig } from './firebase-config.js?v=69';
-import { customAuth, getChatId } from './auth.js?v=69';
+} from './firebase.js?v=70';
+import { cloudinaryConfig } from './firebase-config.js?v=70';
+import { customAuth, getChatId } from './auth.js?v=70';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -120,6 +120,7 @@ const chatEngine = {
   currentChatId: null,
   messages: [],
   peers: [],
+  groups: [],
   replyTo: null,
   editingMsgId: null,
   activeContextMsgId: null,
@@ -219,6 +220,7 @@ const chatEngine = {
       }
     } catch {}
     this.listenPeers();
+    this.listenUserGroups();
     this.listenPeerAliases();
     this.listenClearedChats();
     this.listenUserPrefs();
@@ -368,6 +370,7 @@ const chatEngine = {
     this.currentChatId = null;
     this.messages = [];
     this.peers = [];
+    this.groups = [];
     this._fsPeers = [];
     this._rtPeers = [];
     this._fsReqs = [];
@@ -408,6 +411,11 @@ const chatEngine = {
     if (this.unsubClearedAll) { this.unsubClearedAll(); this.unsubClearedAll = null; }
     if (this.unsubUserPrefs) { this.unsubUserPrefs(); this.unsubUserPrefs = null; }
     if (this.unsubSelfProfile) { this.unsubSelfProfile(); this.unsubSelfProfile = null; }
+    if (this.unsubUserGroups) { this.unsubUserGroups(); this.unsubUserGroups = null; }
+    if (this.groupUnsubs) {
+      Object.values(this.groupUnsubs).forEach((fn) => fn());
+      this.groupUnsubs = {};
+    }
     if (this.unsubRequests) { this.unsubRequests(); this.unsubRequests = null; }
     if (this.unsubSelf) { this.unsubSelf(); this.unsubSelf = null; }
     if (this.unsubChat) { this.unsubChat(); this.unsubChat = null; }
@@ -1014,6 +1022,73 @@ const chatEngine = {
     }
   },
 
+  listenUserGroups() {
+    if (this.unsubUserGroups) this.unsubUserGroups();
+    if (!this.groupUnsubs) this.groupUnsubs = {};
+    const me = this.currentUser;
+    if (!me) return;
+    this.unsubUserGroups = rtdbOnValue(rtdbRef(rtdb, `rtUserGroups/${me.uid}`), (snap) => {
+      const val = snap.val() || {};
+      const groupIds = Object.keys(val).filter((id) => val[id]);
+      Object.keys(this.groupUnsubs).forEach((gid) => {
+        if (!groupIds.includes(gid)) {
+          this.groupUnsubs[gid]();
+          delete this.groupUnsubs[gid];
+        }
+      });
+      this.groups = (this.groups || []).filter((g) => groupIds.includes(g.uid));
+      groupIds.forEach((gid) => {
+        if (this.groupUnsubs[gid]) return;
+        const uGrp = rtdbOnValue(rtdbRef(rtdb, `rtGroups/${gid}`), (gSnap) => {
+          const g = gSnap.val();
+          if (!g) {
+            this.groups = (this.groups || []).filter((x) => x.uid !== gid);
+            this.renderSidebarPeers();
+            return;
+          }
+          const idx = (this.groups || []).findIndex((x) => x.uid === gid);
+          const existing = idx >= 0 ? this.groups[idx] : {};
+          const entry = {
+            ...existing,
+            uid: gid,
+            chatId: gid,
+            isGroup: true,
+            username: g.name || 'Group',
+            displayName: g.name || 'Group',
+            dpUrl: g.iconUrl || '',
+            dpPrivacy: 'all',
+            members: g.members || {},
+            admins: g.admins || {}
+          };
+          if (idx >= 0) this.groups[idx] = entry;
+          else this.groups.push(entry);
+          if (this.currentPeer?.uid === gid) {
+            this.currentPeer = { ...this.currentPeer, ...entry };
+            this.updatePeerHeader(this.currentPeer);
+          }
+          this.renderSidebarPeers();
+        });
+        const uMeta = rtdbOnValue(rtdbRef(rtdb, `rtChatMeta/${gid}`), (mSnap) => {
+          const m = mSnap.val();
+          if (!m) return;
+          const idx = (this.groups || []).findIndex((x) => x.uid === gid);
+          if (idx >= 0) {
+            this.groups[idx] = {
+              ...this.groups[idx],
+              lastMessage: m.lastMessage || '',
+              lastMessageSender: m.lastMessageSender || '',
+              lastMessageReadBy: m.lastMessageReadBy || {},
+              lastMessageTime: m.lastMessageTime || this.groups[idx].lastMessageTime || null
+            };
+          }
+          this.renderSidebarPeers();
+        });
+        this.groupUnsubs[gid] = () => { uGrp(); uMeta(); };
+      });
+      this.renderSidebarPeers();
+    });
+  },
+
   renderSidebarPeers() {
     const list = document.getElementById('sidebar-chats-list');
     if (!list) return;
@@ -1022,11 +1097,13 @@ const chatEngine = {
     const tab = this.sidebarTab || 'all';
     const pinnedMap = this.userPrefs?.pinnedChats || {};
     const manualUnreadMap = this.userPrefs?.manualUnread || {};
-    const sorted = [...this.peers]
+    const combinedList = [...(this.peers || []), ...(this.groups || [])];
+    const sorted = combinedList
       .filter((p) => {
         const dName = this.getPeerName(p).toLowerCase();
         const matchesSearch = !q || dName.includes(q) || (p.username || '').toLowerCase().includes(q) || (p.lastMessage || '').toLowerCase().includes(q);
         if (!matchesSearch) return false;
+        if (tab === 'groups') return Boolean(p.isGroup);
         if (tab === 'pinned') return Boolean(pinnedMap[p.uid]);
         if (tab === 'unread') {
           const cid = p.chatId || getChatId(this.currentUser?.uid, p.uid);
@@ -1155,6 +1232,17 @@ const chatEngine = {
       }
     }
     if (statusEl) {
+      if (peer.isSelf) {
+        statusEl.textContent = 'Personal Saved Notes';
+        statusEl.classList.remove('online');
+        return;
+      }
+      if (peer.isGroup) {
+        const count = Object.keys(peer.members || {}).filter((k) => peer.members[k]).length;
+        statusEl.textContent = `Private Group · ${count} members`;
+        statusEl.classList.remove('online');
+        return;
+      }
       const lastMs = typeof peer.lastSeen === 'number'
         ? peer.lastSeen
         : (peer.lastSeen?.toDate ? peer.lastSeen.toDate().getTime() : 0);
@@ -1223,20 +1311,22 @@ const chatEngine = {
       msgListEl.innerHTML = '<div class="empty-chat"><p>Loading messages...</p></div>';
     }
 
-    // Best-effort Firestore chat metadata sync (non-blocking so RTDB opens instantly even when offline/quota-limited)
-    const chatRef = doc(db, 'chats', chatId);
-    getDoc(chatRef).then((chatSnap) => {
-      if (this.currentChatId !== chatId || chatSnap.exists()) return;
-      return setDoc(chatRef, {
-        participants: [me.uid, peer.uid],
-        participantNames: {
-          [me.uid]: me.displayName || 'User',
-          [peer.uid]: peer.username || 'Partner'
-        },
-        createdAt: serverTimestamp(),
-        typing: {}
-      });
-    }).catch(() => {});
+    // Best-effort Firestore chat metadata sync (1-to-1 only)
+    if (!peer.isSelf && !peer.isGroup) {
+      const chatRef = doc(db, 'chats', chatId);
+      getDoc(chatRef).then((chatSnap) => {
+        if (this.currentChatId !== chatId || chatSnap.exists()) return;
+        return setDoc(chatRef, {
+          participants: [me.uid, peer.uid],
+          participantNames: {
+            [me.uid]: me.displayName || 'User',
+            [peer.uid]: peer.username || 'Partner'
+          },
+          createdAt: serverTimestamp(),
+          typing: {}
+        });
+      }).catch(() => {});
+    }
 
     this.sendPresence(true);
     if (this.presenceTimer) clearInterval(this.presenceTimer);
@@ -1433,6 +1523,13 @@ const chatEngine = {
 
       const bubble = document.createElement('div');
       bubble.className = `msg-bubble ${msg.deleted ? 'deleted' : ''}`;
+
+      if (!isSent && this.currentPeer?.isGroup && !msg.deleted) {
+        const senderTag = document.createElement('div');
+        senderTag.style.cssText = 'font-size:0.72rem;font-weight:700;color:var(--accent);margin-bottom:2px;';
+        senderTag.textContent = msg.senderName || 'Member';
+        bubble.appendChild(senderTag);
+      }
 
       if (!msg.deleted && msg.replyTo) {
         const quote = document.createElement('div');
@@ -2549,10 +2646,44 @@ const chatEngine = {
     const statusEl = document.getElementById('info-peer-status');
     const avatarEl = document.getElementById('info-peer-avatar');
     if (nameEl) nameEl.textContent = displayName;
-    if (statusEl) statusEl.textContent = peer.isSelf ? 'Personal Saved Notes' : (peer.isOnline ? 'Online' : 'Offline');
+    if (statusEl) {
+      const mCount = Object.keys(peer.members || {}).filter((k) => peer.members[k]).length;
+      statusEl.textContent = peer.isSelf
+        ? 'Personal Saved Notes'
+        : (peer.isGroup ? `Private Group · ${mCount} members` : (peer.isOnline ? 'Online' : 'Offline'));
+    }
     if (avatarEl) {
       if (peer.isSelf) avatarEl.textContent = '★';
       else this.setAvatarContent(avatarEl, displayName, peer.dpUrl, peer.dpPrivacy);
+    }
+
+    const grpSec = document.getElementById('group-admin-section');
+    const grpMgr = document.getElementById('group-members-manage');
+    if (grpSec) grpSec.classList.toggle('hidden', !peer.isGroup);
+    if (peer.isGroup && grpMgr) {
+      const meUid = this.currentUser?.uid;
+      const isAdmin = Boolean(peer.admins?.[meUid]);
+      const iconBtn = document.getElementById('group-icon-edit-btn');
+      if (iconBtn) iconBtn.classList.toggle('hidden', !isAdmin);
+      grpMgr.innerHTML = '';
+      const members = Object.keys(peer.members || {}).filter((k) => peer.members[k]);
+      members.forEach((uid) => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;';
+        const peerObj = uid === meUid ? { username: `${this.currentUser?.displayName || 'You'} (You)` } : (this.peers.find((p) => p.uid === uid) || { uid, username: uid.slice(0, 8) });
+        const label = document.createElement('span');
+        label.textContent = `${this.getPeerName(peerObj)}${peer.admins?.[uid] ? ' · Admin' : ''}`;
+        row.appendChild(label);
+        if (isAdmin && uid !== meUid) {
+          const rmBtn = document.createElement('button');
+          rmBtn.type = 'button';
+          rmBtn.className = 'btn btn-secondary btn-sm';
+          rmBtn.textContent = 'Remove';
+          rmBtn.onclick = () => this.removeGroupMember(peer.uid, uid);
+          row.appendChild(rmBtn);
+        }
+        grpMgr.appendChild(row);
+      });
     }
     const muteChk = document.getElementById('chat-mute-chk');
     if (muteChk) muteChk.checked = Boolean(this.userPrefs?.mutedChats?.[chatId]);
@@ -2650,6 +2781,114 @@ const chatEngine = {
       showToast(`Scheduled for ${new Date(sendAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
     } catch {
       showToast('Failed to schedule message');
+    }
+  },
+
+  openNewGroupModal() {
+    const list = document.getElementById('group-members-checklist');
+    const nameInput = document.getElementById('group-name-input');
+    const iconInput = document.getElementById('group-icon-file');
+    const modal = document.getElementById('new-group-modal');
+    if (!list || !modal) return;
+    if (nameInput) nameInput.value = '';
+    if (iconInput) iconInput.value = '';
+    list.innerHTML = '';
+    (this.peers || []).forEach((p) => {
+      const lbl = document.createElement('label');
+      lbl.style.cssText = 'display:flex;align-items:center;gap:8px;cursor:pointer;font-size:0.88rem;';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = p.uid;
+      lbl.appendChild(cb);
+      lbl.appendChild(document.createTextNode(this.getPeerName(p)));
+      list.appendChild(lbl);
+    });
+    modal.showModal();
+  },
+
+  async createGroup(name, memberUids, iconFile) {
+    const me = this.currentUser;
+    const cleanName = String(name || '').trim();
+    if (!me || !cleanName) return;
+    let iconUrl = '';
+    if (iconFile && iconFile.type?.startsWith('image/')) {
+      try {
+        const fd = new FormData();
+        fd.append('file', iconFile);
+        fd.append('upload_preset', cloudinaryConfig.uploadPreset);
+        const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudinaryConfig.cloudName}/image/upload`, {
+          method: 'POST',
+          body: fd
+        });
+        const data = await res.json();
+        if (data.secure_url && isAllowedMediaUrl(data.secure_url)) iconUrl = data.secure_url;
+      } catch {}
+    }
+    const groupId = `grp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const members = { [me.uid]: true };
+    (memberUids || []).forEach((uid) => { if (uid) members[uid] = true; });
+    try {
+      await rtdbSet(rtdbRef(rtdb, `rtGroups/${groupId}`), {
+        name: cleanName,
+        iconUrl,
+        createdBy: me.uid,
+        createdAt: rtdbServerTimestamp(),
+        admins: { [me.uid]: true },
+        members
+      });
+      await Promise.all(
+        Object.keys(members).map((uid) => rtdbSet(rtdbRef(rtdb, `rtUserGroups/${uid}/${groupId}`), true))
+      );
+      document.getElementById('new-group-modal')?.close();
+      showToast(`Group "${cleanName}" created!`);
+    } catch {
+      showToast('Failed to create group');
+    }
+  },
+
+  async updateGroupIcon(file) {
+    const peer = this.currentPeer;
+    if (!peer?.isGroup || !file || !file.type?.startsWith('image/')) return;
+    showToast('Updating group icon...');
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('upload_preset', cloudinaryConfig.uploadPreset);
+      const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudinaryConfig.cloudName}/image/upload`, {
+        method: 'POST',
+        body: fd
+      });
+      const data = await res.json();
+      if (!data.secure_url || !isAllowedMediaUrl(data.secure_url)) return;
+      await rtdbUpdate(rtdbRef(rtdb, `rtGroups/${peer.uid}`), { iconUrl: data.secure_url });
+      showToast('Group icon updated!');
+    } catch {
+      showToast('Failed to update group icon');
+    }
+  },
+
+  async removeGroupMember(groupId, targetUid) {
+    try {
+      await rtdbRemove(rtdbRef(rtdb, `rtGroups/${groupId}/members/${targetUid}`));
+      await rtdbRemove(rtdbRef(rtdb, `rtUserGroups/${targetUid}/${groupId}`));
+      showToast('Member removed');
+    } catch {
+      showToast('Failed to remove member');
+    }
+  },
+
+  async leaveCurrentGroup() {
+    const me = this.currentUser;
+    const peer = this.currentPeer;
+    if (!me || !peer?.isGroup) return;
+    try {
+      await rtdbRemove(rtdbRef(rtdb, `rtUserGroups/${me.uid}/${peer.uid}`));
+      await rtdbRemove(rtdbRef(rtdb, `rtGroups/${peer.uid}/members/${me.uid}`)).catch(() => {});
+      this.closeChat();
+      this.toggleChatInfoPanel(false);
+      showToast('Left group');
+    } catch {
+      showToast('Failed to leave group');
     }
   },
 
@@ -3298,6 +3537,26 @@ const chatEngine = {
         .then(() => showToast(e.target.checked ? 'Auto-clear clipboard ON (30s)' : 'Auto-clear clipboard OFF'))
         .catch(() => {});
     });
+
+    document.getElementById('new-group-btn')?.addEventListener('click', () => this.openNewGroupModal());
+    document.getElementById('drawer-new-group-btn')?.addEventListener('click', () => {
+      this.toggleDrawer(false);
+      this.openNewGroupModal();
+    });
+    document.getElementById('new-group-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('group-name-input')?.value || '';
+      const iconFile = document.getElementById('group-icon-file')?.files?.[0] || null;
+      const memberUids = Array.from(document.querySelectorAll('#group-members-checklist input[type="checkbox"]:checked')).map((c) => c.value);
+      this.createGroup(name, memberUids, iconFile);
+    });
+    document.getElementById('group-icon-edit-btn')?.addEventListener('click', () => document.getElementById('group-icon-edit-file')?.click());
+    document.getElementById('group-icon-edit-file')?.addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (f) this.updateGroupIcon(f);
+      e.target.value = '';
+    });
+    document.getElementById('group-leave-btn')?.addEventListener('click', () => this.leaveCurrentGroup());
 
     document.getElementById('new-chat-btn')?.addEventListener('click', () => {
       document.getElementById('new-chat-error').textContent = '';

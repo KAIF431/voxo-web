@@ -110,6 +110,14 @@
                   <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
                 </svg>
               </button>
+              <button type="button" class="btn-icon" id="new-group-btn" aria-label="Create Private Group" title="New Group">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="9" cy="7" r="4"></circle>
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+              </button>
               <button type="button" class="btn-icon" id="new-chat-btn" aria-label="Start 1-to-1 chat" title="Start Chat by Username">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
@@ -133,6 +141,7 @@
             <button type="button" class="sidebar-tab active" data-tab="all" role="tab" aria-selected="true">All</button>
             <button type="button" class="sidebar-tab" data-tab="unread" role="tab" aria-selected="false">Unread</button>
             <button type="button" class="sidebar-tab" data-tab="pinned" role="tab" aria-selected="false">Pinned</button>
+            <button type="button" class="sidebar-tab" data-tab="groups" role="tab" aria-selected="false">Groups</button>
           </div>
           <div class="sidebar-requests hidden" id="sidebar-requests"></div>
           <div class="sidebar-list" id="sidebar-chats-list"></div>
@@ -338,6 +347,15 @@
                 <button type="button" class="color-swatch" data-color="amber" style="background:#d97706;" title="Amber"></button>
               </div>
             </div>
+            <div class="chat-info-section hidden" id="group-admin-section">
+              <span style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:8px;">Group Settings</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+                <input type="file" id="group-icon-edit-file" accept="image/*" hidden>
+                <button type="button" class="btn btn-secondary btn-sm" id="group-icon-edit-btn">Change Group Icon</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="group-leave-btn">Leave Group</button>
+              </div>
+              <div id="group-members-manage" style="display:flex;flex-direction:column;gap:6px;font-size:0.82rem;"></div>
+            </div>
             <div class="chat-info-section">
               <span style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:8px;">Shared Media & Docs</span>
               <div class="chat-info-media-grid" id="chat-info-media-grid"></div>
@@ -363,8 +381,9 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
           </button>
         </header>
-        <div style="padding:10px 10px 0;">
-          <button type="button" class="btn btn-primary btn-block btn-sm" id="drawer-new-chat-btn">+ Start Chat by Username</button>
+        <div style="padding:10px 10px 0;display:flex;gap:6px;">
+          <button type="button" class="btn btn-primary btn-sm" style="flex:1;" id="drawer-new-chat-btn">+ 1-to-1 Chat</button>
+          <button type="button" class="btn btn-secondary btn-sm" style="flex:1;" id="drawer-new-group-btn">+ New Group</button>
         </div>
         <nav class="drawer-nav">
           <ul>
@@ -381,6 +400,35 @@
         </nav>
       </div>
     </aside>
+
+    <!-- Create Group Modal -->
+    <dialog class="modal" id="new-group-modal" aria-labelledby="new-group-title">
+      <div class="modal-card">
+        <header class="modal-header">
+          <h2 id="new-group-title">Create Private Group</h2>
+          <button type="button" class="btn-icon modal-close-btn" data-close="new-group-modal" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </header>
+        <div class="modal-body">
+          <form id="new-group-form">
+            <div class="form-group">
+              <label for="group-name-input">Group Name</label>
+              <input type="text" id="group-name-input" required maxlength="35" placeholder="e.g. Family / Office Team" autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label for="group-icon-file">Group Icon (optional)</label>
+              <input type="file" id="group-icon-file" accept="image/*">
+            </div>
+            <div class="form-group">
+              <label>Select Members</label>
+              <div id="group-members-checklist" style="max-height:170px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:6px;border:1px solid var(--border-color);border-radius:8px;"></div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Create Group</button>
+          </form>
+        </div>
+      </div>
+    </dialog>
 
     <!-- Start 1-to-1 Chat Modal -->
     <dialog class="modal" id="new-chat-modal" aria-labelledby="new-chat-title">
@@ -707,6 +755,6 @@
     <div class="toast hidden" id="toast" popover="manual" role="status" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=69"></script>
+  <script type="module" src="./js/app.js?v=70"></script>
 </body>
 </html>
