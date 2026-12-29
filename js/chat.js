@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=64';
-import { cloudinaryConfig } from './firebase-config.js?v=64';
-import { customAuth, getChatId } from './auth.js?v=64';
+} from './firebase.js?v=65';
+import { cloudinaryConfig } from './firebase-config.js?v=65';
+import { customAuth, getChatId } from './auth.js?v=65';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -173,6 +173,12 @@ const chatEngine = {
     this.peerAliases = {};
     this._clearedAtMap = {};
     try {
+      this.knownLastMsgMap = JSON.parse(localStorage.getItem(`voxo_notif_ts_${user.uid}`) || '{}');
+    } catch { this.knownLastMsgMap = {}; }
+    try {
+      this._localReadTs = JSON.parse(localStorage.getItem(`voxo_read_ts_${user.uid}`) || '{}');
+    } catch { this._localReadTs = {}; }
+    try {
       const cachedPeers = JSON.parse(localStorage.getItem(`voxo_peers_cache_${user.uid}`) || '[]');
       if (Array.isArray(cachedPeers) && cachedPeers.length > 0) {
         this.peers = cachedPeers.map((p) => ({
@@ -251,6 +257,7 @@ const chatEngine = {
     this._lastIncomingReqs = [];
     this.chatUnreadMap = {};
     this.knownLastMsgMap = {};
+    this._localReadTs = {};
     this.peerAliases = {};
     this.unreadCount = 0;
     this.chatInitialLoaded = false;
@@ -286,6 +293,10 @@ const chatEngine = {
 
   listenPeers() {
     if (this.unsubUsers) this.unsubUsers();
+    if (this.peerUnsubs) {
+      Object.values(this.peerUnsubs).forEach((u) => u && u());
+      this.peerUnsubs = {};
+    }
     const me = this.currentUser;
     if (!me) return;
 
@@ -375,7 +386,10 @@ const chatEngine = {
           }
         }
         rtMetaInit = true;
-        if (rtAt > 0) this.knownLastMsgMap[chatId] = Math.max(this.knownLastMsgMap[chatId] || 0, rtAt);
+        if (rtAt > 0) {
+          this.knownLastMsgMap[chatId] = Math.max(this.knownLastMsgMap[chatId] || 0, rtAt);
+          try { localStorage.setItem(`voxo_notif_ts_${me.uid}`, JSON.stringify(this.knownLastMsgMap)); } catch {}
+        }
 
         const idx = this.peers.findIndex((p) => p.uid === peerUid);
         const metaPatch = {
@@ -462,7 +476,13 @@ const chatEngine = {
             lastMessageTime: prev.lastMessageTime
           };
         }
-        return { ...prev, ...cp };
+        // Preserve RTDB lastMessageReadBy even when Firestore lastMessageTime is newer/older
+        const prevRead = prev.lastMessageReadBy;
+        const cpRead = cp.lastMessageReadBy;
+        const mergedRead = Array.isArray(cpRead)
+          ? Array.from(new Set([...cpRead, ...(Array.isArray(prevRead) ? prevRead : Object.keys(prevRead || {}).filter((k) => prevRead[k]))]))
+          : { ...(prevRead || {}), ...(cpRead || {}) };
+        return { ...prev, ...cp, lastMessageReadBy: mergedRead };
       });
       this.renderSidebarPeers();
       try {
@@ -521,7 +541,10 @@ const chatEngine = {
             }
           }
         }
-        if (lastAt > 0) this.knownLastMsgMap[chatId] = Math.max(this.knownLastMsgMap[chatId] || 0, lastAt);
+        if (lastAt > 0) {
+          this.knownLastMsgMap[chatId] = Math.max(this.knownLastMsgMap[chatId] || 0, lastAt);
+          try { localStorage.setItem(`voxo_notif_ts_${me.uid}`, JSON.stringify(this.knownLastMsgMap)); } catch {}
+        }
 
         const typingTs = Number(data.typing?.[peerUid] || 0);
         const isTyping = typingTs > 0 && (Date.now() - typingTs < 4500);
@@ -885,9 +908,12 @@ const chatEngine = {
       const lastMsgAt = toMillis(peer.lastMessageTime);
       const isClearedPreview = clearedCutoff > 0 && lastMsgAt > 0 && lastMsgAt <= clearedCutoff;
       const effectiveLastMsg = isClearedPreview ? '' : peer.lastMessage;
+      const localReadCutoff = Number(this._localReadTs?.[chatId] || 0);
+      const isLocallyRead = localReadCutoff > 0 && lastMsgAt > 0 && lastMsgAt <= localReadCutoff;
       const isIncomingUnread = Boolean(
         !isCurrentlyOpen &&
         !isSentByMe &&
+        !isLocallyRead &&
         effectiveLastMsg &&
         peer.lastMessageSender &&
         !hasUid(peer.lastMessageReadBy, myUid)
@@ -1474,6 +1500,17 @@ const chatEngine = {
       }
     });
     const chatObj = this.peers.find((p) => (p.chatId || getChatId(myUid, p.uid)) === this.currentChatId);
+    const lastTs = Math.max(
+      toMillis(chatObj?.lastMessageTime),
+      this.messages.length ? toMillis(this.messages[this.messages.length - 1].timestamp || this.messages[this.messages.length - 1].clientTime) : 0
+    );
+    if (lastTs > 0) {
+      this._localReadTs = this._localReadTs || {};
+      if ((this._localReadTs[this.currentChatId] || 0) < lastTs) {
+        this._localReadTs[this.currentChatId] = lastTs;
+        try { localStorage.setItem(`voxo_read_ts_${myUid}`, JSON.stringify(this._localReadTs)); } catch {}
+      }
+    }
     const needParentSync = chatObj && !hasUid(chatObj.lastMessageReadBy, myUid);
     if (markedRt || needParentSync) {
       delete this.chatUnreadMap[this.currentChatId];
