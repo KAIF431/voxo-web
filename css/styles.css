@@ -1842,6 +1842,36 @@ dialog.modal.modal-full {
   background-position: center bottom;
   background-repeat: no-repeat;
 }
+
+/* Dark-wallpaper comfort override even in Light theme (no jarring bright white bubbles) */
+.chat-active-view[data-wallpaper="velvet-wine"] .msg-row.received .msg-bubble,
+.chat-active-view[data-wallpaper="champagne-rose"] .msg-row.received .msg-bubble,
+.chat-active-view[data-wallpaper="dusk-silk"] .msg-row.received .msg-bubble {
+  background: rgba(24, 18, 26, 0.86);
+  color: #f4eef2;
+  border-color: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.chat-active-view[data-wallpaper="velvet-wine"] .msg-row.received .msg-reply-quote,
+.chat-active-view[data-wallpaper="champagne-rose"] .msg-row.received .msg-reply-quote,
+.chat-active-view[data-wallpaper="dusk-silk"] .msg-row.received .msg-reply-quote {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2d8df;
+  border-left-color: #f472b6;
+}
+.chat-active-view[data-wallpaper="velvet-wine"] .msg-row.received .msg-reply-sender,
+.chat-active-view[data-wallpaper="champagne-rose"] .msg-row.received .msg-reply-sender,
+.chat-active-view[data-wallpaper="dusk-silk"] .msg-row.received .msg-reply-sender {
+  color: #fda4af;
+}
+.chat-active-view[data-wallpaper="velvet-wine"] .date-divider,
+.chat-active-view[data-wallpaper="champagne-rose"] .date-divider,
+.chat-active-view[data-wallpaper="dusk-silk"] .date-divider {
+  background: rgba(24, 18, 26, 0.78);
+  color: #e2d8df;
+  border-color: rgba(255, 255, 255, 0.14);
+}
 .chat-active-view[data-wallpaper="aurora"] .messages-container {
   background-image: radial-gradient(circle at 20% 20%, rgba(45, 212, 191, 0.12), transparent 50%), radial-gradient(circle at 80% 80%, rgba(56, 189, 248, 0.12), transparent 50%);
   background-size: auto;

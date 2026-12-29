@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=87';
-import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=87';
-import { customAuth, getChatId } from './auth.js?v=87';
+} from './firebase.js?v=88';
+import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=88';
+import { customAuth, getChatId } from './auth.js?v=88';
 
 const STICKER_PACK = [
   { id: 'stk_love', art: '❤️‍🔥', label: 'Love' },
