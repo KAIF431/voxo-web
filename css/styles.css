@@ -319,11 +319,15 @@ html, body {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: radial-gradient(circle at 50% 35%, rgba(13, 148, 136, 0.1), transparent 60%), var(--bg-main);
+  background-color: var(--bg-main);
+  background-image:
+    radial-gradient(circle at 50% 35%, rgba(13, 148, 136, 0.12), transparent 60%),
+    radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px;
 }
 
 .welcome-card {
-  max-width: 360px;
+  max-width: 420px;
   width: 100%;
   padding: 32px 24px;
   border-radius: 24px;
@@ -334,6 +338,53 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+
+.welcome-online-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.online-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-elevated);
+  color: var(--text-main);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.online-chip::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+}
+
+.welcome-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 16px;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+.welcome-shortcuts kbd {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: 5px;
+  padding: 1px 5px;
+  font-family: inherit;
+  font-size: 0.72rem;
 }
 
 .welcome-logo {
@@ -1501,4 +1552,95 @@ dialog.modal.modal-full {
   box-shadow: var(--shadow);
   z-index: 90;
   animation: viewEnter 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.messages-container {
+  background-image: radial-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.msg-link {
+  color: inherit;
+  text-decoration: underline;
+  word-break: break-all;
+}
+
+.link-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.14);
+  border-left: 3px solid var(--accent);
+  text-decoration: none;
+  color: inherit;
+  font-size: 0.76rem;
+}
+[data-theme="light"] .msg-row.received .link-preview-card {
+  background: rgba(15, 23, 42, 0.05);
+}
+.link-preview-host {
+  font-weight: 700;
+  opacity: 0.95;
+}
+.link-preview-url {
+  opacity: 0.75;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 240px;
+}
+
+.view-once-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--accent);
+  background: rgba(20, 184, 166, 0.14);
+  color: var(--text-main);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.view-once-btn.opened {
+  opacity: 0.65;
+  cursor: default;
+  border-style: solid;
+  border-color: var(--border-color);
+  background: transparent;
+}
+
+.media-edit-toolbar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 10px;
+}
+.media-edit-toolbar .btn.active {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+}
+.view-once-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+#media-crop-canvas {
+  max-width: 100%;
+  max-height: 280px;
+  border-radius: 10px;
+  cursor: crosshair;
+  touch-action: none;
+  display: block;
+  margin: 0 auto;
 }

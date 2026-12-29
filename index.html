@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css?v=66">
+  <link rel="stylesheet" href="./css/styles.css?v=67">
   <title>Voxo — Private Chat</title>
 </head>
 <body>
@@ -136,7 +136,13 @@
           <img src="./icon-192.png" alt="Voxo" width="56" height="56" class="welcome-logo">
           <h2>Voxo</h2>
           <p>Select a conversation or start a private 1-to-1 thread by exact username.</p>
+          <div class="welcome-online-chips hidden" id="welcome-online-chips"></div>
           <button type="button" class="btn btn-primary btn-sm" id="welcome-new-chat-btn">+ New Conversation</button>
+          <div class="welcome-shortcuts">
+            <span><kbd>Alt+P</kbd> Privacy Shield</span>
+            <span><kbd>Ctrl+V</kbd> Paste Photo</span>
+            <span><kbd>Esc</kbd> Close Chat</span>
+          </div>
         </div>
       </div>
 
@@ -439,6 +445,16 @@
         </header>
         <div class="modal-body">
           <div class="media-send-preview" id="media-send-preview"></div>
+          <div class="media-edit-toolbar hidden" id="media-edit-toolbar">
+            <button type="button" class="btn btn-secondary btn-sm" id="media-rotate-btn">Rotate 90°</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="media-blur-btn">Blur Pen</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="media-crop-apply-btn">Crop</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="media-crop-reset-btn">Reset</button>
+            <label class="view-once-toggle">
+              <input type="checkbox" id="media-view-once-chk">
+              <span>View Once (1)</span>
+            </label>
+          </div>
           <div class="form-group" style="margin-top:12px;margin-bottom:12px;">
             <input type="text" id="media-caption-input" placeholder="Add a caption (optional)..." maxlength="1000" autocomplete="off">
           </div>
@@ -473,9 +489,25 @@
       <button type="button" class="reaction-btn" data-reaction="😡" role="menuitem">😡</button>
     </div>
 
+    <!-- Forward Message Modal -->
+    <dialog class="modal" id="forward-modal" aria-labelledby="forward-title">
+      <div class="modal-card">
+        <header class="modal-header">
+          <h2 id="forward-title">Forward Message</h2>
+          <button type="button" class="btn-icon modal-close-btn" data-close="forward-modal" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </header>
+        <div class="modal-body">
+          <ul class="modal-list" id="forward-peer-list"></ul>
+        </div>
+      </div>
+    </dialog>
+
     <!-- Message Context Menu -->
     <div class="context-menu hidden" id="context-menu" role="menu" aria-label="Message actions">
       <button type="button" class="context-menu-item" data-action="reply" role="menuitem">Reply</button>
+      <button type="button" class="context-menu-item" data-action="forward" role="menuitem">Forward</button>
       <button type="button" class="context-menu-item" data-action="copy" role="menuitem">Copy Text</button>
       <button type="button" class="context-menu-item" data-action="react" role="menuitem">React</button>
       <button type="button" class="context-menu-item" data-action="pin" role="menuitem">Pin / Unpin</button>
@@ -504,6 +536,6 @@
     <div class="toast hidden" id="toast" popover="manual" role="status" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=66"></script></script></script></script></script></script></script></script></script>
+  <script type="module" src="./js/app.js?v=67"></script></script></script></script></script></script></script></script></script></script>
 </body>
 </html>

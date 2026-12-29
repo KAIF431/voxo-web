@@ -29,6 +29,11 @@
               ".write": "auth != null && $chatId.contains(auth.uid) && auth.uid === $who && data.parent().parent().exists()"
             }
           },
+          "viewedBy": {
+            "$who": {
+              ".write": "auth != null && $chatId.contains(auth.uid) && auth.uid === $who && data.parent().parent().exists()"
+            }
+          },
           "reactions": {
             ".write": "auth != null && $chatId.contains(auth.uid) && data.parent().exists()"
           },

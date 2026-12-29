@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=66';
-import { cloudinaryConfig } from './firebase-config.js?v=66';
-import { customAuth, getChatId } from './auth.js?v=66';
+} from './firebase.js?v=67';
+import { cloudinaryConfig } from './firebase-config.js?v=67';
+import { customAuth, getChatId } from './auth.js?v=67';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -967,6 +967,28 @@ const chatEngine = {
       btn.onclick = () => this.openChatWith(peer);
       list.appendChild(btn);
     });
+    this.renderWelcomeOnlineChips();
+  },
+
+  renderWelcomeOnlineChips() {
+    const box = document.getElementById('welcome-online-chips');
+    if (!box) return;
+    const onlinePeers = (this.peers || []).filter((p) => {
+      const lastMs = typeof p.lastSeen === 'number'
+        ? p.lastSeen
+        : (p.lastSeen?.toDate ? p.lastSeen.toDate().getTime() : 0);
+      return Boolean(p.isOnline) && (lastMs === 0 || (Date.now() - lastMs < 150000));
+    });
+    box.innerHTML = '';
+    box.classList.toggle('hidden', onlinePeers.length === 0);
+    onlinePeers.forEach((p) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'online-chip';
+      chip.textContent = this.getPeerName(p);
+      chip.onclick = () => this.openChatWith(p);
+      box.appendChild(chip);
+    });
   },
 
   updatePeerHeader(peer) {
@@ -1211,12 +1233,15 @@ const chatEngine = {
       const isPending = !msg.timestamp;
       const isRead = isSent && !msg.deleted && !isPending && Boolean(peerUid && hasUid(msg.readBy, peerUid));
       const isDelivered = isSent && !msg.deleted && (isRead || (!isPending && (isPeerOnlineFresh || Boolean(peerUid && hasUid(msg.deliveredTo, peerUid)))));
+      const isViewedByMe = Boolean(msg.viewOnce && hasUid(msg.viewedBy, myUid));
       const timeStr = this.formatTime(msg.timestamp || msg.clientTime);
       const sig = JSON.stringify([
         msg.text || '',
         Boolean(msg.deleted),
         Boolean(msg.edited),
         Boolean(msg.pinned),
+        Boolean(msg.viewOnce),
+        isViewedByMe,
         msg.mediaUrl || '',
         msg.mediaType || '',
         isSent ? (isPending ? 'P' : (isRead ? 'R' : (isDelivered ? 'D' : 'S'))) : '',
@@ -1253,7 +1278,21 @@ const chatEngine = {
 
       if (!msg.deleted && msg.mediaUrl && isAllowedMediaUrl(msg.mediaUrl)) {
         const existingMedia = prevRow?.querySelector('.msg-media');
-        if (existingMedia && prevRow._voxoMediaUrl === msg.mediaUrl) {
+        if (msg.viewOnce && msg.mediaType !== 'video') {
+          const mediaWrap = document.createElement('div');
+          mediaWrap.className = 'msg-media';
+          const voBtn = document.createElement('button');
+          voBtn.type = 'button';
+          voBtn.className = `view-once-btn ${isViewedByMe ? 'opened' : ''}`;
+          voBtn.textContent = isSent
+            ? '1️⃣ View-once photo'
+            : (isViewedByMe ? '✓ Opened' : '1️⃣ Tap to view photo once');
+          if (!isViewedByMe || isSent) {
+            voBtn.onclick = () => this.openMediaPreview(msg.mediaUrl, 'image', { viewOnce: true, msgId: msg.id, isSent });
+          }
+          mediaWrap.appendChild(voBtn);
+          bubble.appendChild(mediaWrap);
+        } else if (existingMedia && prevRow._voxoMediaUrl === msg.mediaUrl) {
           bubble.appendChild(existingMedia);
         } else {
           const mediaWrap = document.createElement('div');
@@ -1286,7 +1325,11 @@ const chatEngine = {
       if (msg.text || msg.deleted) {
         const textDiv = document.createElement('div');
         textDiv.className = 'msg-text';
-        textDiv.textContent = msg.deleted ? 'This message was deleted' : msg.text;
+        if (msg.deleted) {
+          textDiv.textContent = 'This message was deleted';
+        } else {
+          this.renderMessageTextWithLinks(textDiv, msg.text);
+        }
         inlineRow.appendChild(textDiv);
       }
 
@@ -1331,6 +1374,23 @@ const chatEngine = {
         this.openContextMenu(msg.id, e.clientX, e.clientY);
       });
 
+      // Mobile swipe-right to reply
+      if (!msg.deleted) {
+        let sx = 0;
+        let sy = 0;
+        row.addEventListener('touchstart', (e) => {
+          sx = e.touches[0]?.clientX || 0;
+          sy = e.touches[0]?.clientY || 0;
+        }, { passive: true });
+        row.addEventListener('touchend', (e) => {
+          const dx = (e.changedTouches[0]?.clientX || 0) - sx;
+          const dy = Math.abs((e.changedTouches[0]?.clientY || 0) - sy);
+          if (dx > 55 && dy < 35) {
+            this.startReply(msg.id);
+          }
+        }, { passive: true });
+      }
+
       row.appendChild(bubble);
 
       // Reactions
@@ -1369,6 +1429,44 @@ const chatEngine = {
       requestAnimationFrame(() => {
         container.scrollTop = container.scrollHeight;
       });
+    }
+  },
+
+  renderMessageTextWithLinks(containerEl, rawText) {
+    const text = String(rawText || '');
+    const urlRe = /(https?:\/\/[^\s<>"']+)/gi;
+    let lastIdx = 0;
+    let firstUrl = '';
+    let m;
+    while ((m = urlRe.exec(text)) !== null) {
+      if (m.index > lastIdx) {
+        containerEl.appendChild(document.createTextNode(text.slice(lastIdx, m.index)));
+      }
+      const url = m[0];
+      if (!firstUrl) firstUrl = url;
+      const a = document.createElement('a');
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.className = 'msg-link';
+      a.textContent = url;
+      containerEl.appendChild(a);
+      lastIdx = m.index + url.length;
+    }
+    if (lastIdx < text.length) {
+      containerEl.appendChild(document.createTextNode(text.slice(lastIdx)));
+    }
+    if (firstUrl) {
+      try {
+        const parsed = new URL(firstUrl);
+        const card = document.createElement('a');
+        card.href = firstUrl;
+        card.target = '_blank';
+        card.rel = 'noopener noreferrer';
+        card.className = 'link-preview-card';
+        card.innerHTML = `<span class="link-preview-host">${escapeHtml(parsed.hostname)}</span><span class="link-preview-url">${escapeHtml(firstUrl)}</span>`;
+        containerEl.appendChild(card);
+      } catch {}
     }
   },
 
@@ -1656,33 +1754,165 @@ const chatEngine = {
     }
 
     this.pendingMediaFile = file;
+    this._mediaEdited = false;
+    this._mediaEditorState = null;
     if (this._pendingObjUrl) {
       URL.revokeObjectURL(this._pendingObjUrl);
       this._pendingObjUrl = null;
     }
     const previewBox = document.getElementById('media-send-preview');
+    const toolbar = document.getElementById('media-edit-toolbar');
+    const voChk = document.getElementById('media-view-once-chk');
+    const blurBtn = document.getElementById('media-blur-btn');
     const captionInput = document.getElementById('media-caption-input');
     const modal = document.getElementById('media-send-modal');
     if (captionInput) captionInput.value = '';
+    if (voChk) voChk.checked = false;
+    if (blurBtn) blurBtn.classList.remove('active');
     const objUrl = URL.createObjectURL(file);
     this._pendingObjUrl = objUrl;
     const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+    if (file.type.startsWith('video/')) {
+      if (toolbar) toolbar.classList.add('hidden');
+      if (previewBox) {
+        previewBox.innerHTML = `<video src="${objUrl}" controls></video><span class="media-send-meta">${escapeHtml(file.name)} · ${sizeMb} MB</span>`;
+      }
+      modal?.showModal();
+      return;
+    }
+
+    if (toolbar) toolbar.classList.remove('hidden');
     if (previewBox) {
-      previewBox.innerHTML = file.type.startsWith('video/')
-        ? `<video src="${objUrl}" controls></video><span class="media-send-meta">${escapeHtml(file.name)} · ${sizeMb} MB</span>`
-        : `<img src="${objUrl}" alt="Preview"><span class="media-send-meta">${escapeHtml(file.name)} · ${sizeMb} MB</span>`;
+      previewBox.innerHTML = '<canvas id="media-crop-canvas"></canvas><span class="media-send-meta" id="media-edit-meta">Drag on photo to crop · or toggle Blur Pen</span>';
+      const canvas = document.getElementById('media-crop-canvas');
+      const img = new Image();
+      img.onload = () => {
+        const MAX_DIM = 1400;
+        const scale = Math.min(1, MAX_DIM / Math.max(img.width, img.height));
+        const baseCanvas = document.createElement('canvas');
+        baseCanvas.width = Math.max(1, Math.round(img.width * scale));
+        baseCanvas.height = Math.max(1, Math.round(img.height * scale));
+        baseCanvas.getContext('2d').drawImage(img, 0, 0, baseCanvas.width, baseCanvas.height);
+
+        const state = {
+          origCanvas: baseCanvas,
+          workCanvas: document.createElement('canvas'),
+          blurMode: false,
+          sel: null,
+          dragging: false,
+          sx: 0,
+          sy: 0
+        };
+        state.workCanvas.width = baseCanvas.width;
+        state.workCanvas.height = baseCanvas.height;
+        state.workCanvas.getContext('2d').drawImage(baseCanvas, 0, 0);
+        this._mediaEditorState = state;
+
+        const redraw = () => {
+          canvas.width = state.workCanvas.width;
+          canvas.height = state.workCanvas.height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(state.workCanvas, 0, 0);
+          if (state.sel && state.sel.w > 4 && state.sel.h > 4) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(0,0,0,0.45)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(state.workCanvas, state.sel.x, state.sel.y, state.sel.w, state.sel.h, state.sel.x, state.sel.y, state.sel.w, state.sel.h);
+            ctx.strokeStyle = '#2dd4bf';
+            ctx.lineWidth = Math.max(2, canvas.width / 250);
+            ctx.strokeRect(state.sel.x, state.sel.y, state.sel.w, state.sel.h);
+            ctx.restore();
+          }
+        };
+        state.redraw = redraw;
+        redraw();
+
+        const getPt = (e) => {
+          const rect = canvas.getBoundingClientRect();
+          const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+          const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+          return {
+            x: Math.max(0, Math.min(canvas.width, ((clientX - rect.left) / rect.width) * canvas.width)),
+            y: Math.max(0, Math.min(canvas.height, ((clientY - rect.top) / rect.height) * canvas.height))
+          };
+        };
+
+        const paintBlur = (pt) => {
+          const wctx = state.workCanvas.getContext('2d');
+          const r = Math.max(14, Math.round(state.workCanvas.width / 28));
+          wctx.save();
+          wctx.beginPath();
+          wctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+          wctx.clip();
+          wctx.fillStyle = '#0f172a';
+          wctx.fillRect(pt.x - r, pt.y - r, r * 2, r * 2);
+          wctx.restore();
+          this._mediaEdited = true;
+          redraw();
+        };
+
+        const onDown = (e) => {
+          const pt = getPt(e);
+          state.dragging = true;
+          state.sx = pt.x;
+          state.sy = pt.y;
+          if (state.blurMode) {
+            paintBlur(pt);
+          } else {
+            state.sel = { x: pt.x, y: pt.y, w: 0, h: 0 };
+            redraw();
+          }
+        };
+        const onMove = (e) => {
+          if (!state.dragging) return;
+          const pt = getPt(e);
+          if (state.blurMode) {
+            paintBlur(pt);
+          } else {
+            state.sel = {
+              x: Math.min(state.sx, pt.x),
+              y: Math.min(state.sy, pt.y),
+              w: Math.abs(pt.x - state.sx),
+              h: Math.abs(pt.y - state.sy)
+            };
+            redraw();
+          }
+        };
+        const onUp = () => { state.dragging = false; };
+        canvas.onmousedown = onDown;
+        canvas.onmousemove = onMove;
+        window.addEventListener('mouseup', onUp, { once: false });
+        canvas.ontouchstart = (e) => { e.preventDefault(); onDown(e); };
+        canvas.ontouchmove = (e) => { e.preventDefault(); onMove(e); };
+        canvas.ontouchend = onUp;
+      };
+      img.src = objUrl;
     }
     modal?.showModal();
   },
 
-  uploadPendingMedia(captionText = '') {
-    const file = this.pendingMediaFile;
+  async uploadPendingMedia(captionText = '') {
+    let file = this.pendingMediaFile;
     this.pendingMediaFile = null;
+    const viewOnce = Boolean(document.getElementById('media-view-once-chk')?.checked);
+    const editor = this._mediaEditorState;
+    const wasEdited = this._mediaEdited;
+    this._mediaEditorState = null;
+    this._mediaEdited = false;
     if (this._pendingObjUrl) {
       URL.revokeObjectURL(this._pendingObjUrl);
       this._pendingObjUrl = null;
     }
     if (!file || !this.currentChatId || !this.currentUser) return;
+
+    if (wasEdited && editor?.workCanvas && file.type.startsWith('image/')) {
+      try {
+        const blob = await new Promise((res) => editor.workCanvas.toBlob(res, 'image/jpeg', 0.92));
+        if (blob) {
+          file = new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
+        }
+      } catch {}
+    }
 
     const targetChatId = this.currentChatId;
     const myUid = this.currentUser.uid;
@@ -1730,6 +1960,7 @@ const chatEngine = {
             mediaUrl: url,
             mediaType,
             type: mediaType,
+            viewOnce: mediaType === 'image' && viewOnce,
             timestamp: rtdbServerTimestamp(),
             clientTime: Date.now(),
             readBy: { [myUid]: true },
@@ -1739,7 +1970,7 @@ const chatEngine = {
             edited: false
           }),
           rtdbSet(rtdbRef(rtdb, `rtChatMeta/${targetChatId}`), {
-            lastMessage: cleanCaption || (mediaType === 'video' ? 'Sent a video' : 'Sent a photo'),
+            lastMessage: viewOnce ? '1️⃣ View-once photo' : (cleanCaption || (mediaType === 'video' ? 'Sent a video' : 'Sent a photo')),
             lastMessageSender: myUid,
             lastMessageReadBy: { [myUid]: true },
             lastMessageDeliveredTo: {},
@@ -1884,7 +2115,7 @@ const chatEngine = {
     picker.style.top = `${Math.max(8, Math.min(rawTop, window.innerHeight - ph - 8))}px`;
   },
 
-  openMediaPreview(url, type) {
+  openMediaPreview(url, type, meta = null) {
     if (!isAllowedMediaUrl(url)) {
       showToast('Blocked untrusted media URL.');
       return;
@@ -1893,9 +2124,13 @@ const chatEngine = {
     const box = document.getElementById('media-container');
     const dlBtn = document.getElementById('media-download-btn');
     const copyBtn = document.getElementById('media-copy-btn');
+    const isViewOnce = Boolean(meta?.viewOnce);
     this.activeMediaPreview = { url, type };
-    if (copyBtn) copyBtn.classList.toggle('hidden', type === 'video');
-    if (dlBtn) dlBtn.dataset.url = url;
+    if (copyBtn) copyBtn.classList.toggle('hidden', type === 'video' || isViewOnce);
+    if (dlBtn) {
+      dlBtn.classList.toggle('hidden', isViewOnce);
+      dlBtn.dataset.url = url;
+    }
     box.innerHTML = '';
     const el = document.createElement(type === 'video' ? 'video' : 'img');
     el.src = url;
@@ -1908,6 +2143,68 @@ const chatEngine = {
     }
     box.appendChild(el);
     modal.showModal();
+    if (isViewOnce && !meta?.isSent && meta?.msgId && this.currentChatId && this.currentUser) {
+      rtdbUpdate(rtdbRef(rtdb, `rtMessages/${this.currentChatId}/${meta.msgId}/viewedBy`), {
+        [this.currentUser.uid]: true
+      }).catch(() => {});
+    }
+  },
+
+  openForwardModal(msgId) {
+    const msg = this.messages.find((m) => m.id === msgId);
+    if (!msg || msg.deleted || msg.viewOnce) {
+      showToast('This message cannot be forwarded.');
+      return;
+    }
+    const list = document.getElementById('forward-peer-list');
+    const modal = document.getElementById('forward-modal');
+    if (!list || !modal) return;
+    list.innerHTML = '';
+    (this.peers || []).forEach((peer) => {
+      const li = document.createElement('li');
+      li.textContent = this.getPeerName(peer);
+      li.onclick = async () => {
+        modal.close();
+        await this.forwardMessageTo(msg, peer);
+      };
+      list.appendChild(li);
+    });
+    modal.showModal();
+  },
+
+  async forwardMessageTo(msg, peer) {
+    const me = this.currentUser;
+    if (!me || !peer) return;
+    const chatId = peer.chatId || getChatId(me.uid, peer.uid);
+    const payload = {
+      senderId: me.uid,
+      senderName: me.displayName || 'User',
+      text: msg.text || '',
+      type: msg.type || 'text',
+      timestamp: rtdbServerTimestamp(),
+      clientTime: Date.now(),
+      readBy: { [me.uid]: true },
+      reactions: {},
+      pinned: false,
+      deleted: false,
+      edited: false
+    };
+    if (msg.mediaUrl && isAllowedMediaUrl(msg.mediaUrl)) {
+      payload.mediaUrl = msg.mediaUrl;
+      payload.mediaType = msg.mediaType || 'image';
+    }
+    const preview = payload.text || (payload.mediaType === 'video' ? 'Forwarded video' : 'Forwarded photo');
+    await Promise.all([
+      rtdbPush(rtdbRef(rtdb, `rtMessages/${chatId}`), payload),
+      rtdbSet(rtdbRef(rtdb, `rtChatMeta/${chatId}`), {
+        lastMessage: preview,
+        lastMessageSender: me.uid,
+        lastMessageReadBy: { [me.uid]: true },
+        lastMessageDeliveredTo: {},
+        lastMessageTime: rtdbServerTimestamp()
+      })
+    ]);
+    showToast(`Forwarded to ${this.getPeerName(peer)}`);
   },
 
   async downloadActiveMedia() {
@@ -2199,9 +2496,11 @@ const chatEngine = {
       }
     });
 
-    // Media Send Preview Modal actions
+    // Media Send Preview Modal + Crop/Rotate/Blur actions
     const closeMediaSend = () => {
       this.pendingMediaFile = null;
+      this._mediaEditorState = null;
+      this._mediaEdited = false;
       if (this._pendingObjUrl) {
         URL.revokeObjectURL(this._pendingObjUrl);
         this._pendingObjUrl = null;
@@ -2214,6 +2513,58 @@ const chatEngine = {
       const cap = document.getElementById('media-caption-input')?.value || '';
       document.getElementById('media-send-modal')?.close();
       this.uploadPendingMedia(cap);
+    });
+    document.getElementById('media-rotate-btn')?.addEventListener('click', () => {
+      const st = this._mediaEditorState;
+      if (!st?.workCanvas) return;
+      const tmp = document.createElement('canvas');
+      tmp.width = st.workCanvas.height;
+      tmp.height = st.workCanvas.width;
+      const ctx = tmp.getContext('2d');
+      ctx.translate(tmp.width / 2, tmp.height / 2);
+      ctx.rotate(Math.PI / 2);
+      ctx.drawImage(st.workCanvas, -st.workCanvas.width / 2, -st.workCanvas.height / 2);
+      st.workCanvas = tmp;
+      st.sel = null;
+      this._mediaEdited = true;
+      st.redraw?.();
+    });
+    document.getElementById('media-blur-btn')?.addEventListener('click', (e) => {
+      const st = this._mediaEditorState;
+      if (!st) return;
+      st.blurMode = !st.blurMode;
+      st.sel = null;
+      e.currentTarget.classList.toggle('active', st.blurMode);
+      st.redraw?.();
+    });
+    document.getElementById('media-crop-apply-btn')?.addEventListener('click', () => {
+      const st = this._mediaEditorState;
+      if (!st?.sel || st.sel.w < 12 || st.sel.h < 12) {
+        showToast('Drag a box on the image first to crop.');
+        return;
+      }
+      const { x, y, w, h } = st.sel;
+      const tmp = document.createElement('canvas');
+      tmp.width = Math.round(w);
+      tmp.height = Math.round(h);
+      tmp.getContext('2d').drawImage(st.workCanvas, x, y, w, h, 0, 0, tmp.width, tmp.height);
+      st.workCanvas = tmp;
+      st.sel = null;
+      this._mediaEdited = true;
+      st.redraw?.();
+      showToast('Cropped!');
+    });
+    document.getElementById('media-crop-reset-btn')?.addEventListener('click', () => {
+      const st = this._mediaEditorState;
+      if (!st?.origCanvas) return;
+      st.workCanvas.width = st.origCanvas.width;
+      st.workCanvas.height = st.origCanvas.height;
+      st.workCanvas.getContext('2d').drawImage(st.origCanvas, 0, 0);
+      st.sel = null;
+      st.blurMode = false;
+      document.getElementById('media-blur-btn')?.classList.remove('active');
+      this._mediaEdited = false;
+      st.redraw?.();
     });
 
     // Clear current chat (per-user cutoff, with confirmation)
@@ -2429,6 +2780,7 @@ const chatEngine = {
         document.getElementById('context-menu').classList.add('hidden');
         if (!msgId) return;
         if (action === 'reply') this.startReply(msgId);
+        if (action === 'forward') this.openForwardModal(msgId);
         if (action === 'copy') {
           const msg = this.messages.find((m) => m.id === msgId);
           if (msg?.text) {
