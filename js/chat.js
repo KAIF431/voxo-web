@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=72';
-import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=72';
-import { customAuth, getChatId } from './auth.js?v=72';
+} from './firebase.js?v=73';
+import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=73';
+import { customAuth, getChatId } from './auth.js?v=73';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
