@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=77';
-import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=77';
-import { customAuth, getChatId } from './auth.js?v=77';
+} from './firebase.js?v=78';
+import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=78';
+import { customAuth, getChatId } from './auth.js?v=78';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -1466,6 +1466,8 @@ const chatEngine = {
     this._rtLoaded = false;
     const mergeAndSync = () => {
       if (this.currentChatId !== chatId) return;
+      // Never flash 4-day-old Firestore messages alone before RTDB latest messages arrive
+      if (!this._rtLoaded) return;
       const cutoff = Number(this._clearedAt || 0);
       const merged = [...(this._fsMessages || []), ...(this._rtMessages || [])]
         .filter((m) => cutoff === 0 || toMillis(m.timestamp || m.clientTime) > cutoff)
@@ -1518,6 +1520,10 @@ const chatEngine = {
       const list = Object.entries(val).map(([id, m]) => ({ id, _isRtdb: true, ...m }));
       list.forEach((m) => this.knownMsgIds.add(m.id));
       this._rtMessages = list;
+      this._rtLoaded = true;
+      mergeAndSync();
+    }, () => {
+      if (this.currentChatId !== chatId) return;
       this._rtLoaded = true;
       mergeAndSync();
     });
