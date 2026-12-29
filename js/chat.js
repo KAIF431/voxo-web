@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=78';
-import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=78';
-import { customAuth, getChatId } from './auth.js?v=78';
+} from './firebase.js?v=79';
+import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=79';
+import { customAuth, getChatId } from './auth.js?v=79';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -3510,19 +3510,6 @@ const chatEngine = {
       document.getElementById('media-blur-btn')?.classList.remove('active');
       this._mediaEdited = false;
       st.redraw?.();
-    });
-
-    // Clear current chat (per-user cutoff, with confirmation)
-    document.getElementById('clear-chat-btn')?.addEventListener('click', async () => {
-      this.toggleDrawer(false);
-      if (!this.currentChatId || !this.currentUser) { showToast('Open a chat first.'); return; }
-      if (!window.confirm('Clear this chat history on your account?')) return;
-      try {
-        await rtdbSet(rtdbRef(rtdb, `rtClearedAt/${this.currentUser.uid}/${this.currentChatId}`), rtdbServerTimestamp());
-        showToast('Chat cleared for you.');
-      } catch (err) {
-        showToast(`Clear failed: ${err.message}`);
-      }
     });
 
     // Resizable sidebar on desktop
