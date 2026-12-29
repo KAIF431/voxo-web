@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=65';
-import { cloudinaryConfig } from './firebase-config.js?v=65';
-import { customAuth, getChatId } from './auth.js?v=65';
+} from './firebase.js?v=66';
+import { cloudinaryConfig } from './firebase-config.js?v=66';
+import { customAuth, getChatId } from './auth.js?v=66';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -172,6 +172,7 @@ const chatEngine = {
 
     this.peerAliases = {};
     this._clearedAtMap = {};
+    this._rtMetaByChatId = {};
     try {
       this.knownLastMsgMap = JSON.parse(localStorage.getItem(`voxo_notif_ts_${user.uid}`) || '{}');
     } catch { this.knownLastMsgMap = {}; }
@@ -258,6 +259,7 @@ const chatEngine = {
     this.chatUnreadMap = {};
     this.knownLastMsgMap = {};
     this._localReadTs = {};
+    this._rtMetaByChatId = {};
     this.peerAliases = {};
     this.unreadCount = 0;
     this.chatInitialLoaded = false;
@@ -400,6 +402,8 @@ const chatEngine = {
           lastMessageDeliveredTo: rtDelivered,
           lastMessageTime: rtAt || null
         };
+        this._rtMetaByChatId = this._rtMetaByChatId || {};
+        this._rtMetaByChatId[chatId] = metaPatch;
         if (idx >= 0) {
           const existingAt = toMillis(this.peers[idx].lastMessageTime);
           if (rtAt >= existingAt || mData._cleared) {
@@ -444,13 +448,14 @@ const chatEngine = {
     };
 
     let rtPeersLoaded = false;
+    let fsPeersLoaded = false;
     const mergeAllPeers = () => {
       const byUid = new Map();
       [...(this._fsPeers || []), ...(this._rtPeers || [])].forEach((cp) => {
         if (!byUid.has(cp.uid)) byUid.set(cp.uid, cp);
       });
-      // Until RTDB rtChats loads, keep cached peers so new RTDB-only chats never flash-disappear
-      if (!rtPeersLoaded) {
+      // Until BOTH Firestore & RTDB load, keep cached peers so neither group flash-disappears
+      if (!rtPeersLoaded || !fsPeersLoaded) {
         (this.peers || []).forEach((cp) => {
           if (cp?.uid && !byUid.has(cp.uid)) byUid.set(cp.uid, cp);
         });
@@ -461,14 +466,17 @@ const chatEngine = {
       this._peersLoaded = true;
       this.peers = combined.map((cp) => {
         const prev = this.peers.find((p) => p.uid === cp.uid);
-        if (!prev) return cp;
-        const prevMetaAt = Number(prev._rtMetaAt || 0);
+        const rtCached = this._rtMetaByChatId?.[cp.chatId];
+        const base = prev ? { ...prev, ...cp } : { ...cp };
+        const rtAt = Number(rtCached?._rtMetaAt || prev?._rtMetaAt || 0);
         const fsAt = toMillis(cp.lastMessageTime);
-        if (prevMetaAt >= fsAt && prevMetaAt > 0) {
+        if (rtCached && (rtAt >= fsAt || rtAt > 0)) {
+          return { ...base, ...rtCached };
+        }
+        if (prev && Number(prev._rtMetaAt || 0) >= fsAt && Number(prev._rtMetaAt || 0) > 0) {
           return {
-            ...prev,
-            ...cp,
-            _rtMetaAt: prevMetaAt,
+            ...base,
+            _rtMetaAt: prev._rtMetaAt,
             lastMessage: prev.lastMessage,
             lastMessageSender: prev.lastMessageSender,
             lastMessageReadBy: prev.lastMessageReadBy,
@@ -476,13 +484,14 @@ const chatEngine = {
             lastMessageTime: prev.lastMessageTime
           };
         }
-        // Preserve RTDB lastMessageReadBy even when Firestore lastMessageTime is newer/older
-        const prevRead = prev.lastMessageReadBy;
-        const cpRead = cp.lastMessageReadBy;
-        const mergedRead = Array.isArray(cpRead)
-          ? Array.from(new Set([...cpRead, ...(Array.isArray(prevRead) ? prevRead : Object.keys(prevRead || {}).filter((k) => prevRead[k]))]))
-          : { ...(prevRead || {}), ...(cpRead || {}) };
-        return { ...prev, ...cp, lastMessageReadBy: mergedRead };
+        if (prev) {
+          const prevRead = prev.lastMessageReadBy;
+          const cpRead = cp.lastMessageReadBy;
+          base.lastMessageReadBy = Array.isArray(cpRead)
+            ? Array.from(new Set([...cpRead, ...(Array.isArray(prevRead) ? prevRead : Object.keys(prevRead || {}).filter((k) => prevRead[k]))]))
+            : { ...(prevRead || {}), ...(cpRead || {}) };
+        }
+        return base;
       });
       this.renderSidebarPeers();
       try {
@@ -494,6 +503,7 @@ const chatEngine = {
             displayName: p.displayName || '',
             lastMessage: p.lastMessage || '',
             lastMessageSender: p.lastMessageSender || '',
+            lastMessageReadBy: p.lastMessageReadBy || {},
             lastMessageTime: toMillis(p.lastMessageTime) || null,
             _rtMetaAt: Number(p._rtMetaAt || toMillis(p.lastMessageTime) || 0)
           }));
@@ -562,6 +572,7 @@ const chatEngine = {
         });
       });
       fsPeersInit = true;
+      fsPeersLoaded = true;
       this._fsPeers = chatPeers;
       mergeAllPeers();
     });
