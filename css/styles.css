@@ -1914,3 +1914,81 @@ dialog.modal.modal-full {
 .welcome-unread-chip:hover {
   border-color: var(--primary);
 }
+
+/* v87: Rich Text, Spoilers & Quick Stickers */
+.msg-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+  background: rgba(0, 0, 0, 0.22);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+
+.msg-spoiler {
+  background: currentColor;
+  border-radius: 5px;
+  padding: 0 4px;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.2s ease, filter 0.2s ease;
+  filter: blur(4px);
+}
+
+.msg-spoiler.revealed {
+  background: rgba(255, 255, 255, 0.14);
+  filter: none;
+  user-select: text;
+}
+
+.sticker-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-main);
+  color: var(--text-main);
+  cursor: pointer;
+  font-size: 1.5rem;
+}
+
+.sticker-cell span {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.sticker-cell:hover {
+  border-color: var(--primary);
+  transform: scale(1.04);
+}
+
+.msg-sticker {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+}
+
+.msg-sticker-art {
+  font-size: 3.1rem;
+  line-height: 1.1;
+  display: inline-block;
+  animation: voxoStickerPop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.msg-sticker-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  opacity: 0.82;
+}
+
+@keyframes voxoStickerPop {
+  0% { transform: scale(0.6); opacity: 0.4; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}

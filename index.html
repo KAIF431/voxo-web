@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css?v=86">
+  <link rel="stylesheet" href="./css/styles.css?v=87">
   <title>Voxo — Private Chat</title>
 </head>
 <body>
@@ -502,10 +502,21 @@
           </section>
           <section class="settings-section">
             <h3>Privacy & Clipboard</h3>
-            <label class="view-once-toggle" style="margin-bottom:4px;">
+            <label class="view-once-toggle" style="margin-bottom:8px;">
               <input type="checkbox" id="auto-clear-clipboard-chk">
               <span>Auto-clear copied text after 30s</span>
             </label>
+            <div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
+              <label for="notif-sound-select" style="font-size:0.84rem;">Notification Tone:</label>
+              <select id="notif-sound-select" style="flex:1;padding:5px 8px;border-radius:8px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);font-size:0.82rem;">
+                <option value="chime">Soft Chime</option>
+                <option value="bell">Crystal Bell</option>
+                <option value="pop">Warm Pop</option>
+                <option value="pulse">Double Pulse</option>
+                <option value="mute">Silent (Mute)</option>
+              </select>
+              <button type="button" class="btn btn-secondary btn-sm" id="notif-sound-test-btn">Test</button>
+            </div>
           </section>
           <section class="settings-section">
             <h3>Account Security</h3>
@@ -638,6 +649,7 @@
           <button type="button" role="tab" data-category="gestures" aria-selected="false">👍</button>
           <button type="button" role="tab" data-category="hearts" aria-selected="false">❤️</button>
           <button type="button" role="tab" data-category="objects" aria-selected="false">🎉</button>
+          <button type="button" role="tab" data-category="stickers" aria-selected="false" title="Quick Stickers">✨</button>
         </div>
       </div>
       <div class="emoji-grid" id="emoji-grid" role="tabpanel"></div>
@@ -740,6 +752,6 @@
     <div class="toast hidden" id="toast" popover="manual" role="status" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=86"></script></script></script>
+  <script type="module" src="./js/app.js?v=87"></script></script></script></script>
 </body>
 </html>

@@ -27,9 +27,24 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=86';
-import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=86';
-import { customAuth, getChatId } from './auth.js?v=86';
+} from './firebase.js?v=87';
+import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=87';
+import { customAuth, getChatId } from './auth.js?v=87';
+
+const STICKER_PACK = [
+  { id: 'stk_love', art: '❤️‍🔥', label: 'Love' },
+  { id: 'stk_rose', art: '🌹', label: 'Rose' },
+  { id: 'stk_hug', art: '🫂', label: 'Hug' },
+  { id: 'stk_laugh', art: '😂', label: 'Haha' },
+  { id: 'stk_clap', art: '👏', label: 'Bravo' },
+  { id: 'stk_fire', art: '🔥', label: 'Fire' },
+  { id: 'stk_sparkles', art: '✨', label: 'Magic' },
+  { id: 'stk_moon', art: '🌙', label: 'Good Night' },
+  { id: 'stk_coffee', art: '☕', label: 'Chai/Coffee' },
+  { id: 'stk_ok', art: '👌', label: 'Perfect' },
+  { id: 'stk_celebrate', art: '🥳', label: 'Party' },
+  { id: 'stk_heart_hands', art: '🫶', label: 'Always' }
+];
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -1730,14 +1745,21 @@ const chatEngine = {
       const inlineRow = document.createElement('div');
       inlineRow.className = 'msg-inline-row';
 
-      if (msg.text || msg.deleted) {
+      if (msg.deleted) {
         const textDiv = document.createElement('div');
         textDiv.className = 'msg-text';
-        if (msg.deleted) {
-          textDiv.textContent = 'This message was deleted';
-        } else {
-          this.renderMessageTextWithLinks(textDiv, msg.text);
-        }
+        textDiv.textContent = 'This message was deleted';
+        inlineRow.appendChild(textDiv);
+      } else if (msg.type === 'sticker' && msg.stickerId) {
+        const stk = STICKER_PACK.find((s) => s.id === msg.stickerId) || { art: '✨', label: msg.text || 'Sticker' };
+        const stkBox = document.createElement('div');
+        stkBox.className = 'msg-sticker';
+        stkBox.innerHTML = `<span class="msg-sticker-art">${stk.art}</span><span class="msg-sticker-label">${escapeHtml(stk.label)}</span>`;
+        inlineRow.appendChild(stkBox);
+      } else if (msg.text) {
+        const textDiv = document.createElement('div');
+        textDiv.className = 'msg-text';
+        this.renderMessageTextWithLinks(textDiv, msg.text);
         inlineRow.appendChild(textDiv);
       }
 
@@ -1841,6 +1863,44 @@ const chatEngine = {
     }
   },
 
+  appendFormattedSegment(parent, segment) {
+    const tokenRe = /(\|\|[^|]+\|\||\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~|`[^`\n]+`)/g;
+    let last = 0;
+    let m;
+    while ((m = tokenRe.exec(segment)) !== null) {
+      if (m.index > last) {
+        parent.appendChild(document.createTextNode(segment.slice(last, m.index)));
+      }
+      const tok = m[0];
+      let el;
+      if (tok.startsWith('||') && tok.endsWith('||')) {
+        el = document.createElement('span');
+        el.className = 'msg-spoiler';
+        el.title = 'Tap to reveal';
+        el.textContent = tok.slice(2, -2);
+        el.onclick = (e) => { e.stopPropagation(); el.classList.toggle('revealed'); };
+      } else if (tok.startsWith('*') && tok.endsWith('*')) {
+        el = document.createElement('strong');
+        el.textContent = tok.slice(1, -1);
+      } else if (tok.startsWith('_') && tok.endsWith('_')) {
+        el = document.createElement('em');
+        el.textContent = tok.slice(1, -1);
+      } else if (tok.startsWith('~') && tok.endsWith('~')) {
+        el = document.createElement('del');
+        el.textContent = tok.slice(1, -1);
+      } else if (tok.startsWith('`') && tok.endsWith('`')) {
+        el = document.createElement('code');
+        el.className = 'msg-code';
+        el.textContent = tok.slice(1, -1);
+      }
+      if (el) parent.appendChild(el);
+      last = m.index + tok.length;
+    }
+    if (last < segment.length) {
+      parent.appendChild(document.createTextNode(segment.slice(last)));
+    }
+  },
+
   renderMessageTextWithLinks(containerEl, rawText) {
     const text = String(rawText || '');
     const urlRe = /(https?:\/\/[^\s<>"']+)/gi;
@@ -1849,7 +1909,7 @@ const chatEngine = {
     let m;
     while ((m = urlRe.exec(text)) !== null) {
       if (m.index > lastIdx) {
-        containerEl.appendChild(document.createTextNode(text.slice(lastIdx, m.index)));
+        this.appendFormattedSegment(containerEl, text.slice(lastIdx, m.index));
       }
       const url = m[0];
       if (!firstUrl) firstUrl = url;
@@ -1863,7 +1923,7 @@ const chatEngine = {
       lastIdx = m.index + url.length;
     }
     if (lastIdx < text.length) {
-      containerEl.appendChild(document.createTextNode(text.slice(lastIdx)));
+      this.appendFormattedSegment(containerEl, text.slice(lastIdx));
     }
     if (firstUrl) {
       try {
@@ -1879,22 +1939,38 @@ const chatEngine = {
     }
   },
 
-  playNotifSound() {
+  playNotifSound(overrideTone = '') {
     try {
+      const tone = overrideTone || localStorage.getItem('voxo-notif-sound') || 'chime';
+      if (tone === 'mute') return;
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return;
       const ctx = new Ctx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(880, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(1175, ctx.currentTime + 0.09);
-      gain.gain.setValueAtTime(0.08, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.23);
+      const playNote = (freq, startAt, dur, type = 'sine', vol = 0.08) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + startAt);
+        gain.gain.setValueAtTime(vol, ctx.currentTime + startAt);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startAt + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + startAt);
+        osc.stop(ctx.currentTime + startAt + dur + 0.01);
+      };
+      if (tone === 'bell') {
+        playNote(1318, 0, 0.28, 'triangle', 0.09);
+        playNote(1760, 0.07, 0.3, 'sine', 0.06);
+      } else if (tone === 'pop') {
+        playNote(520, 0, 0.08, 'sine', 0.1);
+        playNote(780, 0.05, 0.1, 'sine', 0.08);
+      } else if (tone === 'pulse') {
+        playNote(660, 0, 0.1, 'sine', 0.08);
+        playNote(880, 0.14, 0.12, 'sine', 0.08);
+      } else {
+        playNote(880, 0, 0.12, 'sine', 0.08);
+        playNote(1175, 0.09, 0.16, 'sine', 0.07);
+      }
     } catch {}
   },
 
@@ -3210,10 +3286,26 @@ const chatEngine = {
   renderEmojiGrid(category, searchTerm = '') {
     const grid = document.getElementById('emoji-grid');
     if (!grid) return;
+    grid.innerHTML = '';
+    if (category === 'stickers') {
+      grid.style.gridTemplateColumns = 'repeat(3, 1fr)';
+      STICKER_PACK.forEach((stk) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sticker-cell';
+        btn.innerHTML = `${stk.art}<span>${escapeHtml(stk.label)}</span>`;
+        btn.onclick = () => {
+          document.getElementById('emoji-picker')?.classList.add('hidden');
+          this.sendSticker(stk);
+        };
+        grid.appendChild(btn);
+      });
+      return;
+    }
+    grid.style.gridTemplateColumns = '';
     const list = searchTerm
       ? Object.values(EMOJI_DATA).flat()
       : (EMOJI_DATA[category] || EMOJI_DATA.smileys);
-    grid.innerHTML = '';
     list.forEach((emoji) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -3227,6 +3319,41 @@ const chatEngine = {
       };
       grid.appendChild(btn);
     });
+  },
+
+  async sendSticker(stk) {
+    const me = this.currentUser;
+    const chatId = this.currentChatId;
+    if (!me || !chatId || !stk) return;
+    const previewText = `${stk.art} ${stk.label}`;
+    try {
+      await Promise.all([
+        rtdbPush(rtdbRef(rtdb, `rtMessages/${chatId}`), {
+          senderId: me.uid,
+          senderName: me.displayName || 'User',
+          text: previewText,
+          type: 'sticker',
+          stickerId: stk.id,
+          timestamp: rtdbServerTimestamp(),
+          clientTime: Date.now(),
+          readBy: { [me.uid]: true },
+          reactions: {},
+          pinned: false,
+          deleted: false,
+          edited: false
+        }),
+        rtdbSet(rtdbRef(rtdb, `rtChatMeta/${chatId}`), {
+          lastMessage: previewText,
+          lastMessageSender: me.uid,
+          lastMessageReadBy: { [me.uid]: true },
+          lastMessageDeliveredTo: {},
+          lastMessageTime: rtdbServerTimestamp()
+        })
+      ]);
+      this.notifyPeerClosedPush(chatId, previewText);
+    } catch {
+      showToast('Failed to send sticker');
+    }
   },
 
   sendTyping(isTyping) {
@@ -3755,6 +3882,19 @@ const chatEngine = {
       rtdbSet(rtdbRef(rtdb, `rtUserPrefs/${me.uid}/autoClearClipboard`), Boolean(e.target.checked))
         .then(() => showToast(e.target.checked ? 'Auto-clear clipboard ON (30s)' : 'Auto-clear clipboard OFF'))
         .catch(() => {});
+    });
+    const toneSel = document.getElementById('notif-sound-select');
+    if (toneSel) {
+      toneSel.value = localStorage.getItem('voxo-notif-sound') || 'chime';
+      toneSel.addEventListener('change', (e) => {
+        const v = e.target.value || 'chime';
+        localStorage.setItem('voxo-notif-sound', v);
+        this.playNotifSound(v);
+        showToast('Notification tone saved!');
+      });
+    }
+    document.getElementById('notif-sound-test-btn')?.addEventListener('click', () => {
+      this.playNotifSound(document.getElementById('notif-sound-select')?.value || 'chime');
     });
 
     document.getElementById('new-group-btn')?.addEventListener('click', () => this.openNewGroupModal());
