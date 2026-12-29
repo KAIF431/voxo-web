@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css?v=82">
+  <link rel="stylesheet" href="./css/styles.css?v=84">
   <title>Voxo — Private Chat</title>
 </head>
 <body>
@@ -315,6 +315,7 @@
               <div class="avatar-md" id="info-peer-avatar">P</div>
               <strong id="info-peer-name">Partner</strong>
               <span class="hint" id="info-peer-status">Offline</span>
+              <span class="hint hidden" id="info-peer-bio" style="font-style:italic;"></span>
             </div>
             <div class="chat-info-section">
               <label class="view-once-toggle" style="width:100%;justify-content:space-between;">
@@ -326,9 +327,9 @@
               <label style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:6px;">Shared Chat Wallpaper (Both Sides)</label>
               <select id="chat-wallpaper-select" style="width:100%;padding:6px 8px;border-radius:8px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);font-size:0.82rem;">
                 <option value="default">Default Subtle Dots</option>
-                <option value="velvet-wine">Velvet Wine (Mature Love)</option>
-                <option value="champagne-rose">Champagne Rose (Warm Silk)</option>
-                <option value="dusk-silk">Dusk Plum (Midnight Love)</option>
+                <option value="velvet-wine">Velvet Crimson Roses (Love)</option>
+                <option value="champagne-rose">Rose-Gold Heart Bokeh (Love)</option>
+                <option value="dusk-silk">Moonlit Rose Petals (Love)</option>
                 <option value="aurora">Aurora Glow</option>
                 <option value="grid">Minimal Grid</option>
                 <option value="midnight">Deep Solid</option>
@@ -502,6 +503,10 @@
                   </select>
                 </label>
               </div>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:10px;align-items:center;">
+              <input type="text" id="my-bio-input" maxlength="50" placeholder="Your Mood / Bio (e.g. Available, Busy)..." style="flex:1;padding:7px 10px;border-radius:8px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);font-size:0.84rem;">
+              <button type="button" class="btn btn-primary btn-sm" id="my-bio-save-btn">Save</button>
             </div>
           </section>
           <section class="settings-section">
@@ -752,6 +757,6 @@
     <div class="toast hidden" id="toast" popover="manual" role="status" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=82"></script>
+  <script type="module" src="./js/app.js?v=84"></script></script>
 </body>
 </html>

@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=82';
-import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=82';
-import { customAuth, getChatId } from './auth.js?v=82';
+} from './firebase.js?v=84';
+import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=84';
+import { customAuth, getChatId } from './auth.js?v=84';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -311,13 +311,16 @@ const chatEngine = {
       const val = snap.val() || {};
       this.myProfile = {
         dpUrl: val.dpUrl || '',
-        dpPrivacy: val.dpPrivacy || 'all'
+        dpPrivacy: val.dpPrivacy || 'all',
+        bio: val.bio || ''
       };
       const myName = me.displayName || 'User';
       this.setAvatarContent(document.getElementById('my-avatar'), myName, this.myProfile.dpUrl, 'all');
       this.setAvatarContent(document.getElementById('my-dp-preview'), myName, this.myProfile.dpUrl, 'all');
       const sel = document.getElementById('dp-privacy-select');
       if (sel) sel.value = this.myProfile.dpPrivacy;
+      const bioEl = document.getElementById('my-bio-input');
+      if (bioEl && document.activeElement !== bioEl) bioEl.value = this.myProfile.bio;
     });
   },
 
@@ -589,13 +592,18 @@ const chatEngine = {
           if (prof.displayName) this.peers[idx].displayName = prof.displayName;
           this.peers[idx].dpUrl = prof.dpUrl || '';
           this.peers[idx].dpPrivacy = prof.dpPrivacy || 'all';
+          this.peers[idx].bio = prof.bio || '';
         }
         this.renderSidebarPeers();
         if (this.currentPeer?.uid === peerUid) {
           if (prof.displayName) this.currentPeer.displayName = prof.displayName;
           this.currentPeer.dpUrl = prof.dpUrl || '';
           this.currentPeer.dpPrivacy = prof.dpPrivacy || 'all';
+          this.currentPeer.bio = prof.bio || '';
           this.updatePeerHeader(this.currentPeer);
+          if (!document.getElementById('chat-info-panel')?.classList.contains('hidden')) {
+            this.renderChatInfoPanel();
+          }
         }
       });
       this.peerUnsubs[peerUid] = () => { u1(); u2(); u3(); u4(); u5(); };
@@ -1583,8 +1591,11 @@ const chatEngine = {
       prevSenderId = msg.senderId;
 
       const isPending = !msg.timestamp;
-      const isRead = isSent && !msg.deleted && !isPending && Boolean(peerUid && hasUid(msg.readBy, peerUid));
-      const isDelivered = isSent && !msg.deleted && (isRead || (!isPending && (isPeerOnlineFresh || Boolean(peerUid && hasUid(msg.deliveredTo, peerUid)))));
+      const msgMs = toMillis(msg.timestamp || msg.clientTime);
+      const metaMs = toMillis(this.currentPeer?.lastMessageTime);
+      const metaCoversMsg = Boolean(metaMs > 0 && msgMs > 0 && msgMs <= metaMs);
+      const isRead = isSent && !msg.deleted && !isPending && Boolean(peerUid && (hasUid(msg.readBy, peerUid) || (metaCoversMsg && hasUid(this.currentPeer?.lastMessageReadBy, peerUid))));
+      const isDelivered = isSent && !msg.deleted && (isRead || (!isPending && (isPeerOnlineFresh || Boolean(peerUid && (hasUid(msg.deliveredTo, peerUid) || (metaCoversMsg && hasUid(this.currentPeer?.lastMessageDeliveredTo, peerUid)))))));
       const isViewedByMe = Boolean(msg.viewOnce && hasUid(msg.viewedBy, myUid));
       const isStarred = Boolean(this.userPrefs?.starredMessages?.[`${this.currentChatId}_${msg.id}`]);
       const timeStr = this.formatTime(msg.timestamp || msg.clientTime);
@@ -2814,6 +2825,12 @@ const chatEngine = {
         ? 'Personal Saved Notes'
         : (peer.isGroup ? `Private Group · ${mCount} members` : (peer.isOnline ? 'Online' : 'Offline'));
     }
+    const bioInfoEl = document.getElementById('info-peer-bio');
+    if (bioInfoEl) {
+      const bio = (!peer.isSelf && !peer.isGroup && peer.bio) ? String(peer.bio).trim() : '';
+      bioInfoEl.textContent = bio;
+      bioInfoEl.classList.toggle('hidden', !bio);
+    }
     if (avatarEl) {
       if (peer.isSelf) avatarEl.textContent = '★';
       else this.setAvatarContent(avatarEl, displayName, peer.dpUrl, peer.dpPrivacy);
@@ -3697,6 +3714,14 @@ const chatEngine = {
       rtdbUpdate(rtdbRef(rtdb, `rtProfiles/${me.uid}`), { dpPrivacy: e.target.value || 'all' })
         .then(() => showToast('DP privacy updated'))
         .catch(() => {});
+    });
+    document.getElementById('my-bio-save-btn')?.addEventListener('click', () => {
+      const me = this.currentUser;
+      if (!me) return;
+      const bio = (document.getElementById('my-bio-input')?.value || '').trim().slice(0, 50);
+      rtdbUpdate(rtdbRef(rtdb, `rtProfiles/${me.uid}`), { bio })
+        .then(() => showToast('Mood / Bio saved!'))
+        .catch(() => showToast('Failed to save bio'));
     });
     document.getElementById('auto-clear-clipboard-chk')?.addEventListener('change', (e) => {
       const me = this.currentUser;
