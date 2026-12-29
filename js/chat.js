@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=74';
-import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=74';
-import { customAuth, getChatId } from './auth.js?v=74';
+} from './firebase.js?v=75';
+import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=75';
+import { customAuth, getChatId } from './auth.js?v=75';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -1346,11 +1346,20 @@ const chatEngine = {
       this.unsubChatTheme = null;
     }
     this._sharedChatTheme = {};
+    try {
+      const cachedThemes = JSON.parse(localStorage.getItem(`voxo_chat_themes_${me.uid}`) || '{}');
+      if (cachedThemes[chatId]) this._sharedChatTheme = cachedThemes[chatId];
+    } catch {}
     this.applyChatTheme(chatId);
     if (!peer.isSelf) {
       this.unsubChatTheme = rtdbOnValue(rtdbRef(rtdb, `rtChatThemes/${chatId}`), (snap) => {
         if (this.currentChatId !== chatId) return;
         this._sharedChatTheme = snap.val() || {};
+        try {
+          const cachedThemes = JSON.parse(localStorage.getItem(`voxo_chat_themes_${me.uid}`) || '{}');
+          cachedThemes[chatId] = this._sharedChatTheme;
+          localStorage.setItem(`voxo_chat_themes_${me.uid}`, JSON.stringify(cachedThemes));
+        } catch {}
         this.applyChatTheme(chatId);
         if (!document.getElementById('chat-info-panel')?.classList.contains('hidden')) {
           this.renderChatInfoPanel();
@@ -1505,7 +1514,10 @@ const chatEngine = {
     if (!listEl || !container) return;
 
     if (this.messages.length === 0) {
-      listEl.innerHTML = '<div class="empty-chat"><p>No messages yet. Say hello!</p></div>';
+      const doneLoading = Boolean(this._rtLoaded && (this._fsLoaded || this.currentPeer?.isSelf || this.currentPeer?.isGroup));
+      listEl.innerHTML = doneLoading
+        ? '<div class="empty-chat"><p>No messages yet. Say hello!</p></div>'
+        : '<div class="empty-chat"><p>Loading messages...</p></div>';
       return;
     }
 
