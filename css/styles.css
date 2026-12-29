@@ -1705,3 +1705,113 @@ dialog.modal.modal-full {
 #pin-chat-btn.active {
   color: var(--primary);
 }
+
+/* v69: Right Chat Info Panel, Media Gallery, Per-Chat Wallpapers & Colors, Docs */
+.chat-info-panel {
+  width: 290px;
+  flex-shrink: 0;
+  border-left: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+}
+
+@media (max-width: 960px) {
+  .chat-info-panel {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    z-index: 45;
+  }
+}
+
+.chat-info-body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.chat-info-profile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.chat-info-section {
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 12px;
+}
+
+.chat-color-swatches {
+  display: flex;
+  gap: 8px;
+}
+
+.color-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+
+.color-swatch.active {
+  border-color: var(--text-main);
+  transform: scale(1.12);
+}
+
+.chat-info-media-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.chat-info-media-thumb {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 6px;
+  cursor: pointer;
+  border: 1px solid var(--border-color);
+}
+
+.msg-doc-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  text-decoration: none;
+  color: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+/* Per-Chat Wallpapers */
+.chat-active-view[data-wallpaper="aurora"] .messages-container {
+  background-image: radial-gradient(circle at 20% 20%, rgba(45, 212, 191, 0.12), transparent 50%), radial-gradient(circle at 80% 80%, rgba(56, 189, 248, 0.12), transparent 50%);
+  background-size: auto;
+}
+.chat-active-view[data-wallpaper="grid"] .messages-container {
+  background-image: linear-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.chat-active-view[data-wallpaper="midnight"] .messages-container {
+  background-image: none;
+}
+
+/* Per-Chat Accent Colors */
+.chat-active-view[data-chat-color="blue"] .msg-row.sent .msg-bubble { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
+.chat-active-view[data-chat-color="purple"] .msg-row.sent .msg-bubble { background: linear-gradient(135deg, #7c3aed, #6d28d9); }
+.chat-active-view[data-chat-color="rose"] .msg-row.sent .msg-bubble { background: linear-gradient(135deg, #e11d48, #be123c); }
+.chat-active-view[data-chat-color="amber"] .msg-row.sent .msg-bubble { background: linear-gradient(135deg, #d97706, #b45309); }

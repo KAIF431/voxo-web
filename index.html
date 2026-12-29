@@ -211,6 +211,13 @@
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
           </button>
+          <button type="button" class="btn-icon" id="chat-info-btn" aria-label="Chat Info & Media" title="Chat Info, Gallery & Theme">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="16" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12.01" y2="8"></line>
+            </svg>
+          </button>
         </div>
       </header>
 
@@ -259,8 +266,8 @@
 
       <!-- Message Input -->
       <footer class="chat-input-bar" role="region" aria-label="Message input">
-        <input type="file" id="media-input" accept="image/*,video/*" hidden>
-        <button type="button" class="btn-icon" id="attach-btn" aria-label="Attach photo or video (max 50MB)" title="Photo / Video (Max 50MB)">
+        <input type="file" id="media-input" accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip" multiple hidden>
+        <button type="button" class="btn-icon" id="attach-btn" aria-label="Attach photo, video or file (max 50MB)" title="Photo / Video / PDF / Doc (Max 50MB)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.49"></path>
           </svg>
@@ -276,6 +283,12 @@
         <div class="input-center">
           <textarea id="message-input" placeholder="Message..." rows="1" maxlength="4000" aria-label="Type a message"></textarea>
         </div>
+        <button type="button" class="btn-icon" id="schedule-open-btn" aria-label="Schedule message" title="Schedule Message">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+        </button>
         <button type="button" class="btn-icon btn-send" id="send-btn" aria-label="Send message" disabled>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <line x1="22" y1="2" x2="11" y2="13"></line>
@@ -285,6 +298,52 @@
       </footer>
       </div>
         </div>
+
+        <!-- Right Chat Info & Media Panel -->
+        <aside class="chat-info-panel hidden" id="chat-info-panel" aria-label="Chat Info">
+          <header class="modal-header" style="padding:12px 14px;border-bottom:1px solid var(--border-color);">
+            <h2 style="font-size:0.95rem;margin:0;">Chat Info</h2>
+            <button type="button" class="btn-icon" id="chat-info-close-btn" aria-label="Close Chat Info">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+          </header>
+          <div class="chat-info-body">
+            <div class="chat-info-profile">
+              <div class="avatar-md" id="info-peer-avatar">P</div>
+              <strong id="info-peer-name">Partner</strong>
+              <span class="hint" id="info-peer-status">Offline</span>
+            </div>
+            <div class="chat-info-section">
+              <label class="view-once-toggle" style="width:100%;justify-content:space-between;">
+                <span>Mute Notifications</span>
+                <input type="checkbox" id="chat-mute-chk">
+              </label>
+            </div>
+            <div class="chat-info-section">
+              <label style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:6px;">Chat Wallpaper</label>
+              <select id="chat-wallpaper-select" style="width:100%;padding:6px 8px;border-radius:8px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);font-size:0.82rem;">
+                <option value="default">Default Subtle Dots</option>
+                <option value="aurora">Aurora Glow</option>
+                <option value="grid">Minimal Grid</option>
+                <option value="midnight">Deep Solid</option>
+              </select>
+            </div>
+            <div class="chat-info-section">
+              <span style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:6px;">Bubble Color</span>
+              <div class="chat-color-swatches" id="chat-color-swatches">
+                <button type="button" class="color-swatch active" data-color="default" style="background:#0d9488;" title="Teal"></button>
+                <button type="button" class="color-swatch" data-color="blue" style="background:#2563eb;" title="Ocean Blue"></button>
+                <button type="button" class="color-swatch" data-color="purple" style="background:#7c3aed;" title="Royal Purple"></button>
+                <button type="button" class="color-swatch" data-color="rose" style="background:#e11d48;" title="Rose"></button>
+                <button type="button" class="color-swatch" data-color="amber" style="background:#d97706;" title="Amber"></button>
+              </div>
+            </div>
+            <div class="chat-info-section">
+              <span style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:8px;">Shared Media & Docs</span>
+              <div class="chat-info-media-grid" id="chat-info-media-grid"></div>
+            </div>
+          </div>
+        </aside>
       </div>
     </section>
 
@@ -480,6 +539,10 @@
           <div class="search-input-wrapper">
             <input type="search" id="search-input" placeholder="Search messages..." aria-label="Search messages" autocomplete="off">
           </div>
+          <label class="view-once-toggle" style="margin:8px 0 6px;font-size:0.8rem;">
+            <input type="checkbox" id="search-scope-global">
+            <span>Search across all chats (Global Search)</span>
+          </label>
           <ul class="search-results" id="search-results"></ul>
           <p class="empty-state hidden" id="search-empty">No results found</p>
         </div>
@@ -557,6 +620,44 @@
       <button type="button" class="reaction-btn" data-reaction="😡" role="menuitem">😡</button>
     </div>
 
+    <!-- Message Info Modal -->
+    <dialog class="modal" id="msg-info-modal" aria-labelledby="msg-info-title">
+      <div class="modal-card">
+        <header class="modal-header">
+          <h2 id="msg-info-title">Message Info</h2>
+          <button type="button" class="btn-icon modal-close-btn" data-close="msg-info-modal" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </header>
+        <div class="modal-body" id="msg-info-body"></div>
+      </div>
+    </dialog>
+
+    <!-- Schedule Message Modal -->
+    <dialog class="modal" id="schedule-modal" aria-labelledby="schedule-title">
+      <div class="modal-card">
+        <header class="modal-header">
+          <h2 id="schedule-title">Schedule Message</h2>
+          <button type="button" class="btn-icon modal-close-btn" data-close="schedule-modal" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </header>
+        <div class="modal-body">
+          <form id="schedule-form">
+            <div class="form-group">
+              <label for="schedule-text-input">Message</label>
+              <textarea id="schedule-text-input" rows="3" maxlength="4000" required placeholder="Type message to schedule..." style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);"></textarea>
+            </div>
+            <div class="form-group">
+              <label for="schedule-time-input">Send At</label>
+              <input type="datetime-local" id="schedule-time-input" required style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);">
+            </div>
+            <button type="submit" class="btn btn-primary btn-block btn-sm">Schedule Message</button>
+          </form>
+        </div>
+      </div>
+    </dialog>
+
     <!-- Forward Message Modal -->
     <dialog class="modal" id="forward-modal" aria-labelledby="forward-title">
       <div class="modal-card">
@@ -580,6 +681,7 @@
       <button type="button" class="context-menu-item" data-action="react" role="menuitem">React</button>
       <button type="button" class="context-menu-item" data-action="star" role="menuitem">Star / Unstar</button>
       <button type="button" class="context-menu-item" data-action="pin" role="menuitem">Pin / Unpin</button>
+      <button type="button" class="context-menu-item" data-action="info" role="menuitem">Message Info</button>
       <button type="button" class="context-menu-item" data-action="edit" role="menuitem">Edit</button>
       <button type="button" class="context-menu-item danger" data-action="delete" role="menuitem">Delete for Everyone</button>
     </div>
@@ -605,6 +707,6 @@
     <div class="toast hidden" id="toast" popover="manual" role="status" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=68"></script>
+  <script type="module" src="./js/app.js?v=69"></script>
 </body>
 </html>

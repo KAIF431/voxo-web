@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=68';
-import { cloudinaryConfig } from './firebase-config.js?v=68';
-import { customAuth, getChatId } from './auth.js?v=68';
+} from './firebase.js?v=69';
+import { cloudinaryConfig } from './firebase-config.js?v=69';
+import { customAuth, getChatId } from './auth.js?v=69';
 
 function hasUid(val, uid) {
   if (!val || !uid) return false;
@@ -145,7 +145,10 @@ const chatEngine = {
     pinnedChats: {},
     starredMessages: {},
     manualUnread: {},
-    autoClearClipboard: false
+    autoClearClipboard: false,
+    mutedChats: {},
+    chatThemes: {},
+    scheduledMessages: {}
   },
   myProfile: { dpUrl: '', dpPrivacy: 'all' },
 
@@ -222,6 +225,49 @@ const chatEngine = {
     this.listenSelfProfile();
     this.listenChatRequests();
     this.listenSelfSecurity();
+    this.startScheduleChecker();
+  },
+
+  startScheduleChecker() {
+    clearInterval(this._scheduleTimer);
+    this._scheduleTimer = setInterval(() => this.processScheduledMessages(), 10000);
+  },
+
+  async processScheduledMessages() {
+    const me = this.currentUser;
+    const items = this.userPrefs?.scheduledMessages || {};
+    if (!me) return;
+    const now = Date.now();
+    for (const [id, item] of Object.entries(items)) {
+      if (!item || Number(item.sendAt) > now) continue;
+      try {
+        await rtdbRemove(rtdbRef(rtdb, `rtUserPrefs/${me.uid}/scheduledMessages/${id}`));
+        const myName = me.displayName || 'User';
+        await Promise.all([
+          rtdbPush(rtdbRef(rtdb, `rtMessages/${item.chatId}`), {
+            senderId: me.uid,
+            senderName: myName,
+            text: item.text,
+            type: 'text',
+            timestamp: rtdbServerTimestamp(),
+            clientTime: Date.now(),
+            readBy: { [me.uid]: true },
+            reactions: {},
+            pinned: false,
+            deleted: false,
+            edited: false
+          }),
+          rtdbSet(rtdbRef(rtdb, `rtChatMeta/${item.chatId}`), {
+            lastMessage: item.text,
+            lastMessageSender: me.uid,
+            lastMessageReadBy: { [me.uid]: true },
+            lastMessageDeliveredTo: {},
+            lastMessageTime: rtdbServerTimestamp()
+          })
+        ]);
+        showToast('Scheduled message sent!');
+      } catch {}
+    }
   },
 
   listenUserPrefs() {
@@ -234,13 +280,20 @@ const chatEngine = {
         pinnedChats: val.pinnedChats || {},
         starredMessages: val.starredMessages || {},
         manualUnread: val.manualUnread || {},
-        autoClearClipboard: Boolean(val.autoClearClipboard)
+        autoClearClipboard: Boolean(val.autoClearClipboard),
+        mutedChats: val.mutedChats || {},
+        chatThemes: val.chatThemes || {},
+        scheduledMessages: val.scheduledMessages || {}
       };
       const chk = document.getElementById('auto-clear-clipboard-chk');
       if (chk) chk.checked = this.userPrefs.autoClearClipboard;
+      this.applyChatTheme(this.currentChatId);
       this.updatePinChatButton();
       this.renderSidebarPeers();
       if (this.currentChatId && this.messages.length) this.renderMessages();
+      if (!document.getElementById('chat-info-panel')?.classList.contains('hidden')) {
+        this.renderChatInfoPanel();
+      }
     });
   },
 
@@ -331,8 +384,10 @@ const chatEngine = {
     this._peersLoaded = false;
     this._clearedAtMap = {};
     this.sidebarTab = 'all';
-    this.userPrefs = { pinnedChats: {}, starredMessages: {}, manualUnread: {}, autoClearClipboard: false };
+    this.userPrefs = { pinnedChats: {}, starredMessages: {}, manualUnread: {}, autoClearClipboard: false, mutedChats: {}, chatThemes: {}, scheduledMessages: {} };
     this.myProfile = { dpUrl: '', dpPrivacy: 'all' };
+    clearInterval(this._scheduleTimer);
+    document.getElementById('chat-info-panel')?.classList.add('hidden');
     this.clearReplyOrEdit();
     this.cleanupListeners();
     document.querySelectorAll('dialog[open]').forEach((d) => d.close());
@@ -1137,6 +1192,10 @@ const chatEngine = {
       rtdbRemove(rtdbRef(rtdb, `rtUserPrefs/${me.uid}/manualUnread/${chatId}`)).catch(() => {});
     }
     this.updatePinChatButton();
+    this.applyChatTheme(chatId);
+    if (!document.getElementById('chat-info-panel')?.classList.contains('hidden')) {
+      this.renderChatInfoPanel();
+    }
     this.renderSidebarPeers();
 
     if (this.unsubChat) {
@@ -1410,6 +1469,14 @@ const chatEngine = {
             video.controls = true;
             video.preload = 'metadata';
             mediaWrap.appendChild(video);
+          } else if (msg.mediaType === 'file') {
+            const docLink = document.createElement('a');
+            docLink.className = 'msg-doc-card';
+            docLink.href = msg.mediaUrl;
+            docLink.target = '_blank';
+            docLink.rel = 'noopener noreferrer';
+            docLink.textContent = `📄 ${msg.fileName || 'Document'}`;
+            mediaWrap.appendChild(docLink);
           } else {
             const img = document.createElement('img');
             img.src = msg.mediaUrl;
@@ -1604,6 +1671,8 @@ const chatEngine = {
     this.unreadCount += 1;
     document.title = `(${this.unreadCount}) Voxo — New Message`;
     this.updateAppAndFaviconBadge(this.unreadCount);
+    const targetChatId = msg.chatId || this.currentChatId;
+    if (targetChatId && this.userPrefs?.mutedChats?.[targetChatId]) return;
     this.playNotifSound();
 
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
@@ -1844,12 +1913,18 @@ const chatEngine = {
     }
   },
 
-  handleMediaSelect(file) {
-    if (!file || !this.currentChatId || !this.currentUser) return;
-    if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
-      showToast('Only photos and videos are supported.');
+  async handleMediaSelect(fileOrList) {
+    const files = (fileOrList && typeof fileOrList.length === 'number' && !(fileOrList instanceof File))
+      ? Array.from(fileOrList)
+      : (fileOrList ? [fileOrList] : []);
+    if (!files.length || !this.currentChatId || !this.currentUser) return;
+    if (files.length > 1) {
+      await this.uploadMultipleFiles(files);
       return;
     }
+    const file = files[0];
+    const isImg = file.type.startsWith('image/');
+    const isVid = file.type.startsWith('video/');
     if (file.size > MAX_MEDIA_BYTES) {
       showToast('File too large! Maximum limit is 50 MB.');
       return;
@@ -1880,10 +1955,12 @@ const chatEngine = {
     const objUrl = URL.createObjectURL(file);
     this._pendingObjUrl = objUrl;
     const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
-    if (file.type.startsWith('video/')) {
+    if (isVid || !isImg) {
       if (toolbar) toolbar.classList.add('hidden');
       if (previewBox) {
-        previewBox.innerHTML = `<video src="${objUrl}" controls></video><span class="media-send-meta">${escapeHtml(file.name)} · ${sizeMb} MB</span>`;
+        previewBox.innerHTML = isVid
+          ? `<video src="${objUrl}" controls></video><span class="media-send-meta">${escapeHtml(file.name)} · ${sizeMb} MB</span>`
+          : `<div class="msg-doc-card" style="justify-content:center;padding:18px;">📄 ${escapeHtml(file.name)} · ${sizeMb} MB</div>`;
       }
       modal?.showModal();
       return;
@@ -2058,7 +2135,7 @@ const chatEngine = {
       try {
         const data = JSON.parse(xhr.responseText);
         const url = data.secure_url;
-        const mediaType = file.type.startsWith('video/') ? 'video' : 'image';
+        const mediaType = file.type.startsWith('video/') ? 'video' : (file.type.startsWith('image/') ? 'image' : 'file');
         const cleanCaption = String(captionText || '').trim();
         await Promise.all([
           rtdbPush(rtdbRef(rtdb, `rtMessages/${targetChatId}`), {
@@ -2067,6 +2144,7 @@ const chatEngine = {
             text: cleanCaption,
             mediaUrl: url,
             mediaType,
+            fileName: mediaType === 'file' ? file.name : '',
             type: mediaType,
             viewOnce: mediaType === 'image' && viewOnce,
             timestamp: rtdbServerTimestamp(),
@@ -2078,7 +2156,7 @@ const chatEngine = {
             edited: false
           }),
           rtdbSet(rtdbRef(rtdb, `rtChatMeta/${targetChatId}`), {
-            lastMessage: viewOnce ? '1️⃣ View-once photo' : (cleanCaption || (mediaType === 'video' ? 'Sent a video' : 'Sent a photo')),
+            lastMessage: viewOnce ? '1️⃣ View-once photo' : (cleanCaption || (mediaType === 'video' ? 'Sent a video' : (mediaType === 'file' ? `📄 ${file.name}` : 'Sent a photo'))),
             lastMessageSender: myUid,
             lastMessageReadBy: { [myUid]: true },
             lastMessageDeliveredTo: {},
@@ -2394,6 +2472,187 @@ const chatEngine = {
     }
   },
 
+  async uploadMultipleFiles(files) {
+    const { cloudName, uploadPreset } = cloudinaryConfig || {};
+    const targetChatId = this.currentChatId;
+    const me = this.currentUser;
+    if (!cloudName || !uploadPreset || !targetChatId || !me) return;
+    let sent = 0;
+    for (const file of files) {
+      if (file.size > MAX_MEDIA_BYTES) continue;
+      showToast(`Uploading ${sent + 1}/${files.length}...`);
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('upload_preset', uploadPreset);
+      fd.append('folder', `voxo/${targetChatId}`);
+      try {
+        const res = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/auto/upload`, {
+          method: 'POST',
+          body: fd
+        });
+        const data = await res.json();
+        if (!data.secure_url || !isAllowedMediaUrl(data.secure_url)) continue;
+        const mediaType = file.type.startsWith('video/') ? 'video' : (file.type.startsWith('image/') ? 'image' : 'file');
+        await Promise.all([
+          rtdbPush(rtdbRef(rtdb, `rtMessages/${targetChatId}`), {
+            senderId: me.uid,
+            senderName: me.displayName || 'User',
+            text: '',
+            mediaUrl: data.secure_url,
+            mediaType,
+            fileName: mediaType === 'file' ? file.name : '',
+            type: mediaType,
+            timestamp: rtdbServerTimestamp(),
+            clientTime: Date.now(),
+            readBy: { [me.uid]: true },
+            reactions: {},
+            pinned: false,
+            deleted: false,
+            edited: false
+          }),
+          rtdbSet(rtdbRef(rtdb, `rtChatMeta/${targetChatId}`), {
+            lastMessage: mediaType === 'file' ? `📄 ${file.name}` : (mediaType === 'video' ? 'Sent a video' : 'Sent a photo'),
+            lastMessageSender: me.uid,
+            lastMessageReadBy: { [me.uid]: true },
+            lastMessageDeliveredTo: {},
+            lastMessageTime: rtdbServerTimestamp()
+          })
+        ]);
+        sent += 1;
+      } catch {}
+    }
+    if (sent > 0) showToast(`Sent ${sent} file(s)!`);
+  },
+
+  applyChatTheme(chatId) {
+    const view = document.getElementById('chat-active-view');
+    if (!view) return;
+    const theme = (chatId && this.userPrefs?.chatThemes?.[chatId]) || {};
+    view.setAttribute('data-wallpaper', theme.wallpaper || 'default');
+    view.setAttribute('data-chat-color', theme.color || 'default');
+  },
+
+  toggleChatInfoPanel(forceOpen) {
+    const panel = document.getElementById('chat-info-panel');
+    if (!panel) return;
+    const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', !shouldOpen);
+    if (shouldOpen) this.renderChatInfoPanel();
+  },
+
+  renderChatInfoPanel() {
+    const peer = this.currentPeer;
+    const chatId = this.currentChatId;
+    if (!peer || !chatId) return;
+    const displayName = this.getPeerName(peer);
+    const nameEl = document.getElementById('info-peer-name');
+    const statusEl = document.getElementById('info-peer-status');
+    const avatarEl = document.getElementById('info-peer-avatar');
+    if (nameEl) nameEl.textContent = displayName;
+    if (statusEl) statusEl.textContent = peer.isSelf ? 'Personal Saved Notes' : (peer.isOnline ? 'Online' : 'Offline');
+    if (avatarEl) {
+      if (peer.isSelf) avatarEl.textContent = '★';
+      else this.setAvatarContent(avatarEl, displayName, peer.dpUrl, peer.dpPrivacy);
+    }
+    const muteChk = document.getElementById('chat-mute-chk');
+    if (muteChk) muteChk.checked = Boolean(this.userPrefs?.mutedChats?.[chatId]);
+    const theme = this.userPrefs?.chatThemes?.[chatId] || {};
+    const wpSel = document.getElementById('chat-wallpaper-select');
+    if (wpSel) wpSel.value = theme.wallpaper || 'default';
+    document.querySelectorAll('#chat-color-swatches .color-swatch').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.color === (theme.color || 'default'));
+    });
+
+    const grid = document.getElementById('chat-info-media-grid');
+    if (grid) {
+      grid.innerHTML = '';
+      const mediaMsgs = this.messages.filter((m) => !m.deleted && !m.viewOnce && m.mediaUrl && isAllowedMediaUrl(m.mediaUrl));
+      if (!mediaMsgs.length) {
+        grid.innerHTML = '<span class="hint" style="grid-column:1/-1;">No shared media yet</span>';
+      } else {
+        mediaMsgs.slice(-18).reverse().forEach((m) => {
+          if (m.mediaType === 'image') {
+            const img = document.createElement('img');
+            img.className = 'chat-info-media-thumb';
+            img.src = m.mediaUrl;
+            img.alt = 'Shared photo';
+            img.onclick = () => this.openMediaPreview(m.mediaUrl, 'image');
+            grid.appendChild(img);
+          } else {
+            const badge = document.createElement('a');
+            badge.className = 'chat-info-media-thumb';
+            badge.style.display = 'flex';
+            badge.style.alignItems = 'center';
+            badge.style.justifyContent = 'center';
+            badge.style.fontSize = '1.2rem';
+            badge.style.textDecoration = 'none';
+            badge.href = m.mediaUrl;
+            badge.target = '_blank';
+            badge.rel = 'noopener noreferrer';
+            badge.textContent = m.mediaType === 'video' ? '🎬' : '📄';
+            grid.appendChild(badge);
+          }
+        });
+      }
+    }
+  },
+
+  openMessageInfoModal(msgId) {
+    const msg = this.messages.find((m) => m.id === msgId);
+    const body = document.getElementById('msg-info-body');
+    const modal = document.getElementById('msg-info-modal');
+    if (!msg || !body || !modal) return;
+    const peerUid = this.currentPeer?.uid;
+    const isRead = Boolean(peerUid && hasUid(msg.readBy, peerUid));
+    const isDelivered = isRead || Boolean(peerUid && hasUid(msg.deliveredTo, peerUid));
+    body.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:0.9rem;">
+        <div><strong>Sender:</strong> ${escapeHtml(msg.senderName || 'User')}</div>
+        <div><strong>Sent:</strong> ${escapeHtml(this.formatTime(msg.timestamp || msg.clientTime))}</div>
+        <div><strong>Delivered:</strong> ${isDelivered ? '✓✓ Yes' : '⏳ Pending'}</div>
+        <div><strong>Seen:</strong> ${isRead ? '✓✓ Read' : 'Not yet'}</div>
+        ${msg.edited ? '<div><strong>Edited:</strong> Yes</div>' : ''}
+      </div>
+    `;
+    modal.showModal();
+  },
+
+  openScheduleModal() {
+    const modal = document.getElementById('schedule-modal');
+    const textEl = document.getElementById('schedule-text-input');
+    const timeEl = document.getElementById('schedule-time-input');
+    const composer = document.getElementById('message-input');
+    if (!modal || !textEl || !timeEl) return;
+    textEl.value = composer?.value?.trim() || '';
+    const d = new Date(Date.now() + 5 * 60000);
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    timeEl.value = d.toISOString().slice(0, 16);
+    modal.showModal();
+  },
+
+  async scheduleCurrentMessage() {
+    const me = this.currentUser;
+    const chatId = this.currentChatId;
+    const text = document.getElementById('schedule-text-input')?.value?.trim();
+    const dtVal = document.getElementById('schedule-time-input')?.value;
+    if (!me || !chatId || !text || !dtVal) return;
+    const sendAt = new Date(dtVal).getTime();
+    if (Number.isNaN(sendAt)) return;
+    try {
+      await rtdbPush(rtdbRef(rtdb, `rtUserPrefs/${me.uid}/scheduledMessages`), {
+        chatId,
+        text,
+        sendAt
+      });
+      document.getElementById('schedule-modal')?.close();
+      const composer = document.getElementById('message-input');
+      if (composer) composer.value = '';
+      showToast(`Scheduled for ${new Date(sendAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
+    } catch {
+      showToast('Failed to schedule message');
+    }
+  },
+
   openForwardModal(msgId) {
     const msg = this.messages.find((m) => m.id === msgId);
     if (!msg || msg.deleted || msg.viewOnce) {
@@ -2557,20 +2816,44 @@ const chatEngine = {
   renderSearchResults(term) {
     const listEl = document.getElementById('search-results');
     const emptyEl = document.getElementById('search-empty');
+    const isGlobal = Boolean(document.getElementById('search-scope-global')?.checked);
     const q = term.trim().toLowerCase();
-    const matches = q
-      ? this.messages.filter((m) => !m.deleted && (m.text || '').toLowerCase().includes(q))
-      : [];
     listEl.innerHTML = '';
-    emptyEl.classList.toggle('hidden', matches.length > 0 || !q);
+    if (!q) {
+      emptyEl.classList.add('hidden');
+      return;
+    }
+    const matches = this.messages
+      .filter((m) => !m.deleted && (m.text || '').toLowerCase().includes(q))
+      .map((m) => ({
+        text: m.text,
+        meta: `${m.senderName || ''} · ${this.formatTime(m.timestamp)}`,
+        onClick: () => {
+          document.getElementById('search-modal').close();
+          this.scrollToMessage(m.id);
+        }
+      }));
+    if (isGlobal) {
+      (this.peers || []).forEach((p) => {
+        const preview = (p.lastMessage || '').toLowerCase();
+        if (preview.includes(q) || this.getPeerName(p).toLowerCase().includes(q)) {
+          matches.push({
+            text: `${this.getPeerName(p)}: ${p.lastMessage || ''}`,
+            meta: 'Chat Preview',
+            onClick: () => {
+              document.getElementById('search-modal').close();
+              this.openChatWith(p);
+            }
+          });
+        }
+      });
+    }
+    emptyEl.classList.toggle('hidden', matches.length > 0);
     matches.forEach((m) => {
       const li = document.createElement('li');
       li.className = 'list-item-card';
-      li.innerHTML = `<div>${escapeHtml(m.text)}</div><div class="list-item-meta">${escapeHtml(m.senderName || '')} · ${this.formatTime(m.timestamp)}</div>`;
-      li.onclick = () => {
-        document.getElementById('search-modal').close();
-        this.scrollToMessage(m.id);
-      };
+      li.innerHTML = `<div>${escapeHtml(m.text)}</div><div class="list-item-meta">${escapeHtml(m.meta)}</div>`;
+      li.onclick = m.onClick;
       listEl.appendChild(li);
     });
   },
@@ -2691,8 +2974,8 @@ const chatEngine = {
     const mediaInput = document.getElementById('media-input');
     document.getElementById('attach-btn')?.addEventListener('click', () => mediaInput?.click());
     mediaInput?.addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (file) this.handleMediaSelect(file);
+      const files = e.target.files;
+      if (files?.length) this.handleMediaSelect(files);
       mediaInput.value = '';
     });
 
@@ -3042,6 +3325,40 @@ const chatEngine = {
     document.getElementById('search-input')?.addEventListener('input', (e) => {
       this.renderSearchResults(e.target.value);
     });
+    document.getElementById('search-scope-global')?.addEventListener('change', () => {
+      this.renderSearchResults(document.getElementById('search-input')?.value || '');
+    });
+    document.getElementById('chat-info-btn')?.addEventListener('click', () => this.toggleChatInfoPanel());
+    document.getElementById('chat-info-close-btn')?.addEventListener('click', () => this.toggleChatInfoPanel(false));
+    document.getElementById('chat-mute-chk')?.addEventListener('change', (e) => {
+      const me = this.currentUser;
+      const cid = this.currentChatId;
+      if (!me || !cid) return;
+      rtdbSet(rtdbRef(rtdb, `rtUserPrefs/${me.uid}/mutedChats/${cid}`), Boolean(e.target.checked))
+        .then(() => showToast(e.target.checked ? 'Chat muted' : 'Chat unmuted'))
+        .catch(() => {});
+    });
+    document.getElementById('chat-wallpaper-select')?.addEventListener('change', (e) => {
+      const me = this.currentUser;
+      const cid = this.currentChatId;
+      if (!me || !cid) return;
+      rtdbUpdate(rtdbRef(rtdb, `rtUserPrefs/${me.uid}/chatThemes/${cid}`), { wallpaper: e.target.value || 'default' })
+        .catch(() => {});
+    });
+    document.querySelectorAll('#chat-color-swatches .color-swatch').forEach((sw) => {
+      sw.addEventListener('click', () => {
+        const me = this.currentUser;
+        const cid = this.currentChatId;
+        if (!me || !cid) return;
+        rtdbUpdate(rtdbRef(rtdb, `rtUserPrefs/${me.uid}/chatThemes/${cid}`), { color: sw.dataset.color || 'default' })
+          .catch(() => {});
+      });
+    });
+    document.getElementById('schedule-open-btn')?.addEventListener('click', () => this.openScheduleModal());
+    document.getElementById('schedule-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.scheduleCurrentMessage();
+    });
 
     // Close modals
     document.querySelectorAll('.modal-close-btn').forEach((btn) => {
@@ -3088,6 +3405,7 @@ const chatEngine = {
         if (action === 'react') this.openReactionPicker(msgId);
         if (action === 'star') this.toggleStarMessage(msgId);
         if (action === 'pin') this.togglePin(msgId);
+        if (action === 'info') this.openMessageInfoModal(msgId);
         if (action === 'edit') this.startEdit(msgId);
         if (action === 'delete') this.deleteMessage(msgId);
       });
