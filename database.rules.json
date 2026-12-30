@@ -142,7 +142,7 @@
     },
     "rtPushSubs": {
       "$uid": {
-        ".read": "auth != null && root.child('members').child(auth.uid).exists() && (auth.uid === $uid || root.child('rtChats').child($uid).child(auth.uid).exists())",
+        ".read": "auth != null && root.child('members').child(auth.uid).exists()",
         "$subId": {
           ".write": "auth != null && auth.uid === $uid && root.child('members').child(auth.uid).exists()"
         }

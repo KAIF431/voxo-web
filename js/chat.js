@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=90';
-import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=90';
-import { customAuth, getChatId } from './auth.js?v=90';
+} from './firebase.js?v=91';
+import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=91';
+import { customAuth, getChatId } from './auth.js?v=91';
 
 const STICKER_PACK = [
   { id: 'stk_love', art: '❤️‍🔥', label: 'Love' },
@@ -616,6 +616,7 @@ const chatEngine = {
               ? Array.from(new Set([...cur, ...Object.keys(mData.lastMessageReadBy).filter((k) => mData.lastMessageReadBy[k])]))
               : { ...(cur || {}), ...mData.lastMessageReadBy };
           }
+          if (this.messages.length) this.renderMessages();
         }
       });
       const u5 = rtdbOnValue(rtdbRef(rtdb, `rtProfiles/${peerUid}`), (profSnap) => {
@@ -1526,10 +1527,12 @@ const chatEngine = {
         const last = merged[merged.length - 1];
         const idx = this.peers.findIndex((p) => p.uid === this.currentPeer.uid);
         this.currentPeer.lastMessageSender = last.senderId || this.currentPeer.lastMessageSender;
-        this.currentPeer.lastMessageReadBy = last.readBy || [];
+        const rtMetaRead = this._rtMetaByChatId?.[chatId]?.lastMessageReadBy;
+        const mergedRead = { ...(Array.isArray(last.readBy) ? Object.fromEntries(last.readBy.map((u) => [u, true])) : (last.readBy || {})), ...(rtMetaRead || {}) };
+        this.currentPeer.lastMessageReadBy = mergedRead;
         if (idx >= 0) {
           this.peers[idx].lastMessageSender = this.currentPeer.lastMessageSender;
-          this.peers[idx].lastMessageReadBy = this.currentPeer.lastMessageReadBy;
+          this.peers[idx].lastMessageReadBy = mergedRead;
         }
       }
       this.renderMessages();
@@ -1634,7 +1637,7 @@ const chatEngine = {
       const isPending = !msg.timestamp;
       const msgMs = toMillis(msg.timestamp || msg.clientTime);
       const metaMs = toMillis(this.currentPeer?.lastMessageTime);
-      const metaCoversMsg = Boolean(metaMs > 0 && msgMs > 0 && msgMs <= metaMs);
+      const metaCoversMsg = Boolean(metaMs > 0 && msgMs > 0 && msgMs <= metaMs + 5000);
       const isRead = isSent && !msg.deleted && !isPending && Boolean(peerUid && (hasUid(msg.readBy, peerUid) || (metaCoversMsg && hasUid(this.currentPeer?.lastMessageReadBy, peerUid))));
       const isDelivered = isSent && !msg.deleted && (isRead || (!isPending && (isPeerOnlineFresh || Boolean(peerUid && (hasUid(msg.deliveredTo, peerUid) || (metaCoversMsg && hasUid(this.currentPeer?.lastMessageDeliveredTo, peerUid)))))));
       const isViewedByMe = Boolean(msg.viewOnce && hasUid(msg.viewedBy, myUid));
@@ -2057,6 +2060,7 @@ const chatEngine = {
           if (!subscription?.endpoint) return;
           fetch(pushConfig.workerUrl, {
             method: 'POST',
+            keepalive: true,
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               subscription,
