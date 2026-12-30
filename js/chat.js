@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=89';
-import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=89';
-import { customAuth, getChatId } from './auth.js?v=89';
+} from './firebase.js?v=90';
+import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=90';
+import { customAuth, getChatId } from './auth.js?v=90';
 
 const STICKER_PACK = [
   { id: 'stk_love', art: '❤️‍🔥', label: 'Love' },
@@ -2015,11 +2015,20 @@ const chatEngine = {
     if (Notification.permission !== 'granted') return;
     try {
       const reg = await navigator.serviceWorker.ready;
+      const expectedKey = this.urlBase64ToUint8Array(pushConfig.vapidPublicKey);
       let sub = await reg.pushManager.getSubscription();
+      if (sub && sub.options?.applicationServerKey) {
+        const cur = new Uint8Array(sub.options.applicationServerKey);
+        const mismatch = cur.length !== expectedKey.length || cur.some((v, i) => v !== expectedKey[i]);
+        if (mismatch) {
+          await sub.unsubscribe().catch(() => {});
+          sub = null;
+        }
+      }
       if (!sub) {
         sub = await reg.pushManager.subscribe({
           userVisibleOnly: true,
-          applicationServerKey: this.urlBase64ToUint8Array(pushConfig.vapidPublicKey)
+          applicationServerKey: expectedKey
         });
       }
       const subJson = sub.toJSON();
@@ -2033,9 +2042,9 @@ const chatEngine = {
     } catch {}
   },
 
-  async notifyPeerClosedPush(chatId, bodyText) {
+  async notifyPeerClosedPush(chatId, bodyText, targetPeer = null) {
     const me = this.currentUser;
-    const peer = this.currentPeer;
+    const peer = targetPeer || this.currentPeer;
     if (!me || !peer || peer.isSelf || !pushConfig?.workerUrl) return;
     const targetUids = peer.isGroup
       ? Object.keys(peer.members || {}).filter((u) => peer.members[u] && u !== me.uid)
@@ -2534,6 +2543,7 @@ const chatEngine = {
             lastMessageTime: rtdbServerTimestamp()
           })
         ]);
+        this.notifyPeerClosedPush(targetChatId, viewOnce ? 'View-once photo' : (cleanCaption || (mediaType === 'video' ? 'Sent a video' : (mediaType === 'file' ? `📄 ${file.name}` : 'Sent a photo'))));
       } catch (err) {
         showToast(`Upload error: ${err.message}`);
       }
@@ -2892,7 +2902,10 @@ const chatEngine = {
         sent += 1;
       } catch {}
     }
-    if (sent > 0) showToast(`Sent ${sent} file(s)!`);
+    if (sent > 0) {
+      showToast(`Sent ${sent} file(s)!`);
+      this.notifyPeerClosedPush(targetChatId, `Sent ${sent} file(s)`);
+    }
   },
 
   applyChatTheme(chatId) {
@@ -3228,6 +3241,7 @@ const chatEngine = {
         lastMessageTime: rtdbServerTimestamp()
       })
     ]);
+    this.notifyPeerClosedPush(chatId, preview, peer);
     showToast(`Forwarded to ${this.getPeerName(peer)}`);
   },
 
