@@ -8,27 +8,27 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Voxo">
-  <link rel="manifest" href="./manifest.json">
-  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=82">
-  <link rel="apple-touch-icon" href="./icon-192.png?v=82">
+  <link rel="manifest" href="./manifest.json?v=89">
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=89">
+  <link rel="apple-touch-icon" href="./icon-192.png?v=89">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css?v=88">
+  <link rel="stylesheet" href="./css/styles.css?v=89">
   <title>Voxo — Private Chat</title>
 </head>
 <body>
   <div id="app">
     <!-- Boot Splash (prevents login flash on refresh) -->
     <div id="boot-splash" class="boot-splash">
-      <img src="./icon-192.png" alt="Voxo" width="56" height="56" style="border-radius:16px;">
+      <img src="./icon-192.png?v=89" alt="Voxo" width="56" height="56" style="border-radius:16px;">
     </div>
 
     <!-- Auth Screen (Sign In) -->
     <section id="auth-screen" class="screen hidden" role="region" aria-label="Sign in">
       <div class="auth-container">
         <header class="auth-header">
-          <img class="logo" src="./icon-192.png" alt="Voxo logo" width="64" height="64" style="border-radius:16px;">
+          <img class="logo" src="./icon-192.png?v=89" alt="Voxo logo" width="64" height="64" style="border-radius:16px;">
           <h1>Voxo</h1>
           <p class="tagline">Private 1-to-1 Chat • End-to-End Synced</p>
         </header>
@@ -58,7 +58,7 @@
     <section id="register-screen" class="screen hidden" role="region" aria-label="Create account">
       <div class="auth-container">
         <header class="auth-header">
-          <img class="logo" src="./icon-192.png" alt="Voxo logo" width="64" height="64" style="border-radius:16px;">
+          <img class="logo" src="./icon-192.png?v=89" alt="Voxo logo" width="64" height="64" style="border-radius:16px;">
           <h1>Voxo</h1>
           <p class="tagline">Create your private account</p>
         </header>
@@ -101,7 +101,7 @@
         <aside class="chat-sidebar" id="chat-sidebar" aria-label="Chats">
           <div class="sidebar-top">
             <div class="sidebar-brand">
-              <img src="./icon-192.png" alt="Voxo" width="26" height="26" class="brand-mini-logo">
+              <img src="./icon-192.png?v=89" alt="Voxo" width="26" height="26" class="brand-mini-logo">
               <span class="sidebar-title">Voxo</span>
             </div>
             <div style="display:flex;gap:4px;">
@@ -152,7 +152,7 @@
       <!-- Welcome / Closed Chat State -->
       <div class="chat-welcome" id="chat-welcome">
         <div class="welcome-card">
-          <img src="./icon-192.png" alt="Voxo" width="64" height="64" class="welcome-logo">
+          <img src="./icon-192.png?v=89" alt="Voxo" width="64" height="64" class="welcome-logo">
           <h2>Voxo</h2>
           <div class="welcome-online-chips hidden" id="welcome-online-chips"></div>
           <button type="button" class="btn btn-primary btn-sm" id="welcome-new-chat-btn">+ New Conversation</button>
@@ -752,6 +752,6 @@
     <div class="toast hidden" id="toast" popover="manual" role="status" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="./js/app.js?v=88"></script></script></script></script></script>
+  <script type="module" src="./js/app.js?v=89"></script></script></script></script></script>
 </body>
 </html>

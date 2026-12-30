@@ -1,21 +1,21 @@
 // Voxo Service Worker — Offline Shell + Media Cache + Closed-App Web Push
-const CACHE_NAME = 'voxo-v88';
+const CACHE_NAME = 'voxo-v89';
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './manifest.json',
-  './favicon.png?v=82',
-  './icon-192.png?v=82',
-  './icon-512.png',
+  './manifest.json?v=89',
+  './favicon.png?v=89',
+  './icon-192.png?v=89',
+  './icon-512.png?v=89',
   './assets/wallpapers/wp-velvet-roses.jpg?v=83',
   './assets/wallpapers/wp-heart-bokeh.jpg?v=83',
   './assets/wallpapers/wp-moonlit-petals.jpg?v=83',
-  './css/styles.css?v=88',
-  './js/firebase-config.js?v=88',
-  './js/firebase.js?v=88',
-  './js/auth.js?v=88',
-  './js/chat.js?v=88',
-  './js/app.js?v=88'
+  './css/styles.css?v=89',
+  './js/firebase-config.js?v=89',
+  './js/firebase.js?v=89',
+  './js/auth.js?v=89',
+  './js/chat.js?v=89',
+  './js/app.js?v=89'
 ];
 
 self.addEventListener('install', (event) => {
@@ -83,8 +83,8 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'Voxo';
   const opts = {
     body: data.body || 'New message',
-    icon: './icon-192.png',
-    badge: './favicon.png',
+    icon: './icon-192.png?v=89',
+    badge: './favicon.png?v=89',
     tag: data.chatId || 'voxo-msg',
     renotify: true,
     vibrate: [180, 80, 180],

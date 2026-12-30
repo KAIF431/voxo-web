@@ -27,9 +27,9 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion
-} from './firebase.js?v=88';
-import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=88';
-import { customAuth, getChatId } from './auth.js?v=88';
+} from './firebase.js?v=89';
+import { cloudinaryConfig, pushConfig } from './firebase-config.js?v=89';
+import { customAuth, getChatId } from './auth.js?v=89';
 
 const STICKER_PACK = [
   { id: 'stk_love', art: '❤️‍🔥', label: 'Love' },
@@ -845,8 +845,8 @@ const chatEngine = {
             this.playNotifSound();
             this.showSystemNotification('Voxo — Chat Request', {
               body: `${r.fromUsername || 'Someone'} wants to chat with you`,
-              icon: './icon-192.png',
-              badge: './favicon.png',
+              icon: './icon-192.png?v=89',
+              badge: './favicon.png?v=89',
               tag: `req-${r.id}`
             });
           }
@@ -1990,8 +1990,8 @@ const chatEngine = {
     const body = msg.text || (msg.mediaType === 'video' ? 'Sent a video' : 'Sent a photo');
     const opts = {
       body,
-      icon: './icon-192.png',
-      badge: './favicon.png',
+      icon: './icon-192.png?v=89',
+      badge: './favicon.png?v=89',
       tag: msg.chatId || this.currentChatId || 'voxo-msg',
       renotify: true,
       vibrate: [180, 80, 180]
@@ -2100,7 +2100,7 @@ const chatEngine = {
     const link = document.querySelector('link[rel="icon"]');
     if (!link) return;
     if (!count || count <= 0) {
-      link.href = './favicon.png?v=82';
+      link.href = './favicon.png?v=89';
       return;
     }
 
@@ -2129,7 +2129,7 @@ const chatEngine = {
       ctx.fillText(label, 46, 19);
       link.href = c.toDataURL('image/png');
     };
-    img.src = './favicon.png';
+    img.src = './favicon.png?v=89';
   },
 
   updateNotifButton() {
